@@ -9,6 +9,7 @@
 - [diakitw-android-1.1.1.apk](https://github.com/COINLOGY/diakitw/releases/download/v1.1.1/diakitw-android-1.1.1.apk) — 135951 байт; SHA-256 `1234032383eaf32d32710c33252ed39ec826149ff4e81507144a4fb3fc80df61`
 - [diakitw-1.1.1-windows-x64.zip](https://github.com/COINLOGY/diakitw/releases/download/v1.1.1/diakitw-1.1.1-windows-x64.zip) — 158460395 байт; SHA-256 `4e747b7a97fff55d3fe6bf9c7c141faeed3e9b0af386afbdfd79ce0589cda75c`
 - [diakitw-1.1.1-linux-x64.tar.gz](https://github.com/COINLOGY/diakitw/releases/download/v1.1.1/diakitw-1.1.1-linux-x64.tar.gz) — 124397789 байт; SHA-256 `d2fb4f7060669e81006824cd1688ee8f509bd6476dabc14d7d3a40558d505d07`
+- [diakitw-1.1.1-linux-x64.AppImage](https://github.com/COINLOGY/diakitw/releases/download/v1.1.1/diakitw-1.1.1-linux-x64.AppImage) — 116505080 байт; SHA-256 `df64059c65aff008cbaf198993256ce576cd5c8c4fd66cda0cfbd61f80165d0f` — один файл, запуск двойным кликом после `chmod +x`
 
 [SHA256SUMS-1.1.1.txt](https://github.com/COINLOGY/diakitw/releases/download/v1.1.1/SHA256SUMS-1.1.1.txt) — сверьте скачанные байты.
 
