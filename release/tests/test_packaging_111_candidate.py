@@ -56,7 +56,9 @@ class Packaging111(unittest.TestCase):
         ios = (R / '.github/workflows/ios-build-111.yml').read_text()
         self.assertIn('branches: [feat/release-111-candidate]', mac)
         self.assertIn("github.event_name == 'push' || inputs.scope == 'unsigned'", mac)
-        self.assertIn('".github/workflows/ios-build-111.yml"', ios)
+        # Фильтры путей сняты: из push в ветку-кандидат запуски не создавались.
+        self.assertIn('branches: [feat/release-111-candidate]', ios)
+        self.assertNotIn('paths:', ios)
 
     def test_apple_layout_contracts_run_in_native_ci(self):
         self.assertIn('python3 Tests/check_release111_mac_layout.py', (R / 'macdir/build.sh').read_text())
