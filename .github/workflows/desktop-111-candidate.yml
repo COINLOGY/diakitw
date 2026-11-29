@@ -37,6 +37,27 @@ jobs:
           python3 scripts/verify-archives-v111.py
           printf '%s\n' "$GITHUB_SHA" > evidence/v111/source-commit.txt
           sha256sum dist/* > evidence/v111/candidate-sha256.txt
+      - name: Build Linux AppImage
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/appimagetool \
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x /tmp/appimagetool
+          APP=dist/AppDir
+          rm -rf "$APP"
+          mkdir -p "$APP/usr/bin" "$APP/usr/share/icons/hicolor/512x512/apps"
+          cp -a bundles-v111/diakitw-linux-x64/. "$APP/usr/bin/"
+          cp app/icon.png "$APP/diakitw.png"
+          cp app/icon.png "$APP/usr/share/icons/hicolor/512x512/apps/diakitw.png"
+          printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=diakitw' 'Exec=diakitw %U' \
+            'Icon=diakitw' 'Categories=Utility;Network;' 'Terminal=false' > "$APP/diakitw.desktop"
+          printf '%s\n' '#!/bin/sh' 'HERE="$(dirname "$(readlink -f "$0")")"' \
+            'exec "$HERE/usr/bin/diakitw" "$@"' > "$APP/AppRun"
+          chmod +x "$APP/AppRun"
+          ARCH=x86_64 /tmp/appimagetool --appimage-extract-and-run "$APP" \
+            dist/diakitw-1.1.1-linux-x64.AppImage
+          ls -l dist/diakitw-1.1.1-linux-x64.AppImage
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: diakitw-1.1.2-windows-x64-${{ github.sha }}
@@ -60,3 +81,10 @@ jobs:
             diakitw-desktop/dist/SHA256SUMS-1.1.2.txt
           if-no-files-found: error
           retention-days: 14
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: diakitw-1.1.1-linux-x64-appimage-${{ github.sha }}
+          path: diakitw-desktop/dist/diakitw-1.1.1-linux-x64.AppImage
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0

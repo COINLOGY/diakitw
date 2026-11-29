@@ -9,6 +9,7 @@
 - [diakitw-android-1.1.2.apk](https://github.com/COINLOGY/diakitw/releases/download/v1.1.2/diakitw-android-1.1.2.apk) — 135951 байт; SHA-256 `d6aed4c71ee08d390805856d6fe94838000d3d63262c968ee1d41bf51923ce61`
 - [diakitw-1.1.2-windows-x64.zip](https://github.com/COINLOGY/diakitw/releases/download/v1.1.2/diakitw-1.1.2-windows-x64.zip) — 158460401 байт; SHA-256 `d86e6f27c05774c9f5436c47867ad0133b2c15e99dc464c73f8222ad1c9bad62`
 - [diakitw-1.1.2-linux-x64.tar.gz](https://github.com/COINLOGY/diakitw/releases/download/v1.1.2/diakitw-1.1.2-linux-x64.tar.gz) — 124397809 байт; SHA-256 `e6863995e33b77a5611f3712437cb2b74e9d22f111603d21071c99d0f51153e2`
+- [diakitw-1.1.2-linux-x64.AppImage](https://github.com/COINLOGY/diakitw/releases/download/v1.1.2/diakitw-1.1.2-linux-x64.AppImage) — 116505080 байт; SHA-256 `df64059c65aff008cbaf198993256ce576cd5c8c4fd66cda0cfbd61f80165d0f` — один файл, запуск двойным кликом после `chmod +x`
 
 [SHA256SUMS-1.1.2.txt](https://github.com/COINLOGY/diakitw/releases/download/v1.1.2/SHA256SUMS-1.1.2.txt) — сверьте скачанные байты.
 
@@ -34,4 +35,4 @@
 
 Проверка версии и скачивание не равны автоматической установке: desktop/macOS устанавливаются вручную, Android передаёт проверенный APK системному установщику. Реальные циклы обновления на физических устройствах не подтверждены.
 
-Исходный commit выпуска: `b310c299603b7d43005450cec01fc71b5d33b11d`. [Все выпуски](https://github.com/COINLOGY/diakitw/releases).
+Исходный commit выпуска: `7ecfca9dcfef9d4bed2f6580fb78bdf0212211ba`. [Все выпуски](https://github.com/COINLOGY/diakitw/releases).
