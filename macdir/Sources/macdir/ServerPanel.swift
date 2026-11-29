@@ -11,6 +11,10 @@ import MacdirCore
  @Published var configError: String?
  @Published var inFlight: Set<String> = []
  @Published var hardwareCache = ServerHardwareCache()
+ /// Страна сервера: ключ — id записи, значение — адрес и геоданные из кэша на диске.
+ @Published var serverGeo: [String: ServerGeo] = [:]
+ private let geoStore = ServerGeoStore()
+ private var geoInFlight: Set<String> = []
  private var hardwareInFlight: Set<String> = []
  private var polling: Task<Void, Never>?
  private var visible = false
@@ -97,6 +101,34 @@ import MacdirCore
    var state = ServerState(); state.restore(snapshot, now: now); states[config.id] = state
   }
  }
+ /// Адрес для геозапроса: сначала явный IP из записи, иначе хост из user@host.
+ private func geoAddress(_ config: ServerConfig) -> String {
+  let host = config.ipAddress ?? String(config.target.split(separator: "@").last ?? "")
+  return host.trimmingCharacters(in: .whitespacesAndNewlines)
+ }
+ private func restoreGeo() { serverGeo = geoStore.load() }
+ /// Спрашивает страну только если её нет или кэш старше суток. Приватные
+ /// адреса и имена без точки не запрашиваются вовсе.
+ private func refreshGeo() {
+  let now = Date().timeIntervalSince1970
+  for config in configs {
+   let address = geoAddress(config)
+   guard ServerGeoRules.isLookupAllowed(address) else { continue }
+   if let cached = serverGeo[config.id], cached.address == address, ServerGeoRules.isFresh(cached, now: now) { continue }
+   guard !geoInFlight.contains(config.id) else { continue }
+   geoInFlight.insert(config.id)
+   Task { [weak self] in
+    let geo = await ServerGeoLookup.fetch(address)
+    guard let self else { return }
+    self.geoInFlight.remove(config.id)
+    guard let geo, geo.address == address else { return }
+    // Пока шёл запрос, запись могли изменить или удалить.
+    guard self.configs.contains(where: { $0.id == config.id && self.geoAddress($0) == address }) else { return }
+    self.serverGeo[config.id] = geo
+    self.geoStore.save(self.serverGeo)
+   }
+  }
+ }
  private func persistHistory(_ id: String, force: Bool = false) {
   let now = Date().timeIntervalSince1970
   if !force, let last = lastSaved[id], now - last < ServersModel.historySaveInterval { return }
@@ -136,6 +168,9 @@ import MacdirCore
   snapshot = value; configs = value.configs; configError = nil
   if let selectedServerID, new[selectedServerID] == nil { self.selectedServerID = nil }
   restoreHistories()
+  restoreGeo()
+  geoStore.prune(keeping: Set(value.configs.map { $0.id }))
+  refreshGeo()
  }
  func reload() {
   do { apply(try store.load()) }
@@ -267,6 +302,7 @@ import MacdirCore
  }
  func refresh() {
   guard visible else { return }
+  refreshGeo()
   for config in configs where !hardwareInFlight.contains(config.id) && hardwareCache.needsRefresh(config, now: Date().timeIntervalSince1970) {
    guard let generation = generations[config.id] else { continue }
    hardwareInFlight.insert(config.id)
@@ -497,7 +533,7 @@ struct ServerPanel: View {
          Button("Изменить") { model.beginEdit(config) }
          Button("Удалить из мониторинга", role: .destructive) { model.removing = config }
         }
-        ServerHostPanel(config: config, state: model.states[config.id] ?? ServerState(), hardware: model.hardwareCache.snapshot(config), hardwareLabel: model.hardwareCache.label(config, now: context.date.timeIntervalSince1970), now: context.date.timeIntervalSince1970, busy: model.inFlight.contains(config.id), interval: model.refreshInterval, range: historyRange, selection: Binding(get: { model.selections[config.id] ?? "" }, set: { model.select($0, for: config.id) }))
+        ServerHostPanel(config: config, state: model.states[config.id] ?? ServerState(), geo: model.serverGeo[config.id], hardware: model.hardwareCache.snapshot(config), hardwareLabel: model.hardwareCache.label(config, now: context.date.timeIntervalSince1970), now: context.date.timeIntervalSince1970, busy: model.inFlight.contains(config.id), interval: model.refreshInterval, range: historyRange, selection: Binding(get: { model.selections[config.id] ?? "" }, set: { model.select($0, for: config.id) }))
        } else {
         HStack {
          Text("Все серверы").font(.title2.bold())
@@ -506,7 +542,7 @@ struct ServerPanel: View {
          Text("На связи: \(model.configs.filter { model.states[$0.id]?.current(now: context.date.timeIntervalSince1970) != nil }.count) / \(model.configs.count)").font(.caption).foregroundStyle(.secondary)
         }
         ForEach(model.configs) { config in
-         ServerFleetRow(config: config, state: model.states[config.id] ?? ServerState(), hardware: model.hardwareCache.snapshot(config), now: context.date.timeIntervalSince1970, range: historyRange) {
+         ServerFleetRow(config: config, state: model.states[config.id] ?? ServerState(), geo: model.serverGeo[config.id], hardware: model.hardwareCache.snapshot(config), now: context.date.timeIntervalSince1970, range: historyRange) {
           model.selectedServerID = config.id
          }
         }
@@ -541,6 +577,7 @@ struct ServerPanel: View {
 private struct ServerFleetRow: View {
  let config: ServerConfig
  let state: ServerState
+ let geo: ServerGeo?
  let hardware: ServerTelemetry?
  let now: Double
  let range: ServerHistoryRange
@@ -552,7 +589,8 @@ private struct ServerFleetRow: View {
     HStack(spacing: 8) {
      VStack(alignment: .leading, spacing: 3) {
       Text(config.name).font(.headline).lineLimit(1)
-      Text(config.target + ":" + String(config.port)).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1)
+      Text(config.target + ":" + String(config.port)
+           + (geo?.label.map { " " + $0 } ?? "")).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1)
       Text(fleetStatusLine(state: state, now: now))
        .font(.caption2.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
      }.frame(maxWidth: .infinity, alignment: .leading)
@@ -992,6 +1030,7 @@ private struct ServerAddSheet: View {
 private struct ServerHostPanel: View {
  let config: ServerConfig
  let state: ServerState
+ let geo: ServerGeo?
  let hardware: ServerTelemetry?
  let hardwareLabel: String
  let now: Double
@@ -1006,7 +1045,8 @@ private struct ServerHostPanel: View {
    HStack {
     VStack(alignment: .leading, spacing: 4) {
      Text(config.name).font(.title2.bold())
-     Text(config.headerAddress).font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary).textSelection(.enabled)
+     Text(config.headerAddress + (geo?.label.map { " " + $0 } ?? ""))
+      .font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary).textSelection(.enabled)
      Text(ServerTelemetry.hardwareSummary(hardware)).font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary).textSelection(.enabled)
       .help("vCPU — логические процессоры ОС, не физические ядра. RAM — MemTotal; диск — полный размер файловой системы /. GiB = 2³⁰ байт.")
      Text(hardwareLabel).font(.caption2).foregroundStyle(.secondary).help(hardwareLabel + ". Кэш характеристик: 24 ч; при ошибке повтор через 30 мин. Живые показатели и их знаменатели RAM/диска обновляются каждые \(interval) с.")

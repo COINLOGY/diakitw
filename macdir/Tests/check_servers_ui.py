@@ -15,7 +15,7 @@ assert 'Task.detached' in s and 'inFlight' in s
 assert 'Europe/Moscow' in s and 'lastSuccess' in s
 assert 'ResourceStatusController' not in s
 assert 'state.current(now: now)' in s
-assert s.index('Text(config.headerAddress)') < s.index('Text(ServerTelemetry.hardwareSummary(hardware))') < s.index('title: "CPU"')
+assert s.index('Text(config.headerAddress + (geo?.label.map { " " + $0 } ?? ""))') < s.index('Text(ServerTelemetry.hardwareSummary(hardware))') < s.index('title: "CPU"')
 assert 'hardwareCache.needsRefresh(config, now:' in s
 assert 'specs: true' in s and 'hardwareInFlight' in s
 assert 'hardware: model.hardwareCache.snapshot(config)' in s
