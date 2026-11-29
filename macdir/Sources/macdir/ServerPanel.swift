@@ -472,6 +472,65 @@ private func gibText(_ bytes: Double) -> String {
 }
 
 
+/// Левый список парка: вынесен из основного тела, иначе SwiftUI не успевает
+/// вывести тип огромного выражения и сборка падает на type-check.
+private struct ServerTreePanel: View {
+ @ObservedObject var model: ServersModel
+ @Binding var expanded: Bool
+ let now: Double
+
+ var body: some View {
+  VStack(alignment: .leading, spacing: 9) {
+   Text("Серверы · \(model.configs.count) / 16").font(.headline)
+   allServers
+   DisclosureGroup("Подключения", isExpanded: $expanded) {
+    ForEach(model.configs) { config in connectionRow(config) }
+   }
+   if model.configs.isEmpty {
+    Text("Добавьте сервер с готовым SSH-доступом.").font(.caption).foregroundStyle(.secondary)
+   }
+  }
+  .padding(12).frame(width: 235, alignment: .topLeading)
+  .background(.quaternary.opacity(0.25), in: RoundedRectangle(cornerRadius: 12))
+ }
+
+ private var allServers: some View {
+  let selected = model.selectedServerID == nil
+  let tint: Color = selected ? .green : .secondary
+  let traits: AccessibilityTraits = selected ? .isSelected : []
+  return Button { model.selectedServerID = nil } label: {
+   Label("Все серверы", systemImage: "square.stack.3d.up")
+    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+  .buttonStyle(.bordered)
+  .tint(tint)
+  .accessibilityAddTraits(traits)
+ }
+
+ private func connectionRow(_ config: ServerConfig) -> some View {
+  let state = model.states[config.id] ?? ServerState()
+  let online = state.current(now: now) != nil
+  let dot: Color = online ? .green : .orange
+  let selected = model.selectedServerID == config.id
+  let tint: Color = selected ? .green : .secondary
+  let traits: AccessibilityTraits = selected ? .isSelected : []
+  let line = addressWithCountry(config.headerAddress + ":" + String(config.port), model.displayGeo(config))
+  return Button { model.selectedServerID = config.id } label: {
+   HStack(spacing: 7) {
+    Circle().fill(dot).frame(width: 8, height: 8)
+    VStack(alignment: .leading, spacing: 2) {
+     Text(config.name).lineLimit(1)
+     Text(line).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+    }
+    Spacer(minLength: 0)
+   }.frame(maxWidth: .infinity, alignment: .leading)
+  }
+  .buttonStyle(.bordered)
+  .tint(tint)
+  .accessibilityAddTraits(traits)
+ }
+}
+
 struct ServerPanel: View {
  @ObservedObject var model: ServersModel
  @State private var treeExpanded = true
@@ -511,39 +570,7 @@ struct ServerPanel: View {
     if let alert = model.lastAlert { Text("Последнее оповещение: " + alert).font(.caption).foregroundStyle(.orange).lineLimit(2) }
     TimelineView(.periodic(from: .now, by: 1)) { context in
      HStack(alignment: .top, spacing: 14) {
-      VStack(alignment: .leading, spacing: 9) {
-       Text("Серверы · \(model.configs.count) / 16").font(.headline)
-       Button {
-        model.selectedServerID = nil
-       } label: {
-        Label("Все серверы", systemImage: "square.stack.3d.up")
-         .frame(maxWidth: .infinity, alignment: .leading)
-       }.buttonStyle(.bordered).tint(model.selectedServerID == nil ? .green : .secondary)
-        .accessibilityAddTraits(model.selectedServerID == nil ? [.isSelected] : [])
-       DisclosureGroup("Подключения", isExpanded: $treeExpanded) {
-        ForEach(model.configs) { config in
-         let state = model.states[config.id] ?? ServerState()
-         let online = state.current(now: context.date.timeIntervalSince1970) != nil
-         let dot: Color = online ? Color.green : Color.orange
-         let selected = model.selectedServerID == config.id
-         let tint: Color = selected ? .green : .secondary
-         let line = addressWithCountry(config.headerAddress + ":" + String(config.port), model.displayGeo(config))
-         Button { model.selectedServerID = config.id } label: {
-          HStack(spacing: 7) {
-           Circle().fill(dot).frame(width: 8, height: 8)
-           VStack(alignment: .leading, spacing: 2) {
-            Text(config.name).lineLimit(1)
-            Text(line).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-           }
-           Spacer(minLength: 0)
-          }.frame(maxWidth: .infinity, alignment: .leading)
-         }.buttonStyle(.bordered).tint(tint)
-          .accessibilityAddTraits(selected ? [.isSelected] : [])
-        }
-       }
-       if model.configs.isEmpty { Text("Добавьте сервер с готовым SSH-доступом.").font(.caption).foregroundStyle(.secondary) }
-      }.padding(12).frame(width: 235, alignment: .topLeading)
-       .background(.quaternary.opacity(0.25), in: RoundedRectangle(cornerRadius: 12))
+      ServerTreePanel(model: model, expanded: $treeExpanded, now: context.date.timeIntervalSince1970)
       VStack(alignment: .leading, spacing: 12) {
        if let id = model.selectedServerID, let config = model.configs.first(where: { $0.id == id }) {
         HStack {
