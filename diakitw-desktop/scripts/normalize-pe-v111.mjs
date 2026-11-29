@@ -1,4 +1,4 @@
-// Normalize the Windows PE fixed version; the portable 1.1.1 build is unsigned.
+// Normalize the Windows PE fixed version; the portable 1.1.2 build is unsigned.
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import * as PE from 'pe-library';

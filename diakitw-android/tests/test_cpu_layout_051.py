@@ -9,5 +9,5 @@ class CpuLayout(unittest.TestCase):
   self.assertNotIn('SWAP, CPU процесса и UID-трафик убраны',s)
  def test_version(self):
   gradle=(R/'app/build.gradle').read_text()
-  self.assertIn("versionName '1.1.1'",gradle)
+  self.assertIn("versionName '1.1.2'",gradle)
   self.assertRegex(gradle,r'\bversionCode\s+111\b')

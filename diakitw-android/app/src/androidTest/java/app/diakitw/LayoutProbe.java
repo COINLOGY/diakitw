@@ -159,9 +159,9 @@ public final class LayoutProbe extends Instrumentation {
   Thread.sleep("arrow".equals(mode)?300:3500);waitForIdleSync();
   if("release104".equals(mode)||"release111".equals(mode)){
     if("release111".equals(mode))ui(()->{
-     check(BuildConfig.VERSION_NAME.equals("1.1.1")&&BuildConfig.VERSION_CODE==111,"Wrong release111 package version");
+     check(BuildConfig.VERSION_NAME.equals("1.1.2")&&BuildConfig.VERSION_CODE==111,"Wrong release111 package version");
      a.updatesMenu();
-     check(visibleText(a.updateDialog.getWindow().getDecorView(),"Обновления · 1.1.1 (111)"),"Native version title not visible");
+     check(visibleText(a.updateDialog.getWindow().getDecorView(),"Обновления · 1.1.2 (112)"),"Native version title not visible");
      a.updateDialog.dismiss();
     });
    if(requestedOrientation!=null)check(a.getResources().getConfiguration().orientation==Integer.parseInt(requestedOrientation),"release104 orientation mismatch");

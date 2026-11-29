@@ -10,14 +10,14 @@ class Release102(unittest.TestCase):
         updates = (APP / "src/main/java/app/diakitw/Updates.java").read_text()
         report = (APP / "src/main/java/app/diakitw/SpeedReport.java").read_text()
         activity = (APP / "src/main/java/app/diakitw/MainActivity.java").read_text()
-        self.assertIn("versionCode 111; versionName '1.1.1'", gradle)
+        self.assertIn("versionCode 112; versionName '1.1.2'", gradle)
         self.assertIn("/updates/v2.json", updates)
         self.assertNotIn("/updates/v1.json", updates)
         self.assertIn('compare(v,installedVersion)<=0||build<=installedBuild', updates)
-        self.assertIn('"appVersion","1.1.1"', report)
+        self.assertIn('"appVersion","1.1.2"', report)
         self.assertIn('"build",111', report)
-        self.assertIn('Обновления · 1.1.1 (111)', activity)
-        self.assertIn('Обзор · diakitw 1.1.1', activity)
+        self.assertIn('Обновления · 1.1.2 (112)', activity)
+        self.assertIn('Обзор · diakitw 1.1.2', activity)
 
     def test_entry_probe_suppresses_all_background_network(self):
         probe = (APP / "src/androidTest/java/app/diakitw/LayoutProbe.java").read_text()

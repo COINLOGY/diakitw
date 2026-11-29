@@ -8,7 +8,7 @@ def sha(stream):
 def filehash(p):
  with p.open('rb') as f:return sha(f)
 checks=[]
-for a in json.loads((root/'dist/release-manifest-1.1.1.json').read_text())['artifacts']:
+for a in json.loads((root/'dist/release-manifest-1.1.2.json').read_text())['artifacts']:
  p=root/'dist'/a['file']; assert filehash(p)==a['sha256']
  folder=root/'bundles-v111'/('diakitw-'+a['platform']+'-x64')
  expected={str(x.relative_to(folder)):x for x in folder.rglob('*') if x.is_file()}

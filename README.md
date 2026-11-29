@@ -1,16 +1,16 @@
-# diakitw 1.1.1 (build 111) — предварительный релиз
+# diakitw 1.1.2 (build 111) — предварительный релиз
 
-[Скачать v1.1.1](https://github.com/COINLOGY/diakitw/releases/tag/v1.1.1) · [Сайт / Website](https://coinlogy.github.io/diakitw/) · [Примечания](release/1.1.1.md) · [MIT](LICENSE) · [Build](BUILDING.md)
+[Скачать v1.1.2](https://github.com/COINLOGY/diakitw/releases/tag/v1.1.2) · [Сайт / Website](https://coinlogy.github.io/diakitw/) · [Примечания](release/1.1.2.md) · [MIT](LICENSE) · [Build](BUILDING.md)
 
 ## Сборки / Downloads
 
-- [diakitw-1.1.1-macos-unsigned-arm64.dmg](https://github.com/COINLOGY/diakitw/releases/download/v1.1.1/diakitw-1.1.1-macos-unsigned-arm64.dmg) — 2021041 байт; SHA-256 `6bb4dd97e86bbbd769b175aa11480c50ab98150a54412731bda8be2bd13aea31`
-- [diakitw-1.1.1-macos-unsigned-x86_64.dmg](https://github.com/COINLOGY/diakitw/releases/download/v1.1.1/diakitw-1.1.1-macos-unsigned-x86_64.dmg) — 2159977 байт; SHA-256 `a9fe4ca77531b3aae3d8816fa206fbc385e32e97e9c914ec73c757d02bb1a851`
-- [diakitw-android-1.1.1.apk](https://github.com/COINLOGY/diakitw/releases/download/v1.1.1/diakitw-android-1.1.1.apk) — 135951 байт; SHA-256 `1234032383eaf32d32710c33252ed39ec826149ff4e81507144a4fb3fc80df61`
-- [diakitw-1.1.1-windows-x64.zip](https://github.com/COINLOGY/diakitw/releases/download/v1.1.1/diakitw-1.1.1-windows-x64.zip) — 158460395 байт; SHA-256 `4e747b7a97fff55d3fe6bf9c7c141faeed3e9b0af386afbdfd79ce0589cda75c`
-- [diakitw-1.1.1-linux-x64.tar.gz](https://github.com/COINLOGY/diakitw/releases/download/v1.1.1/diakitw-1.1.1-linux-x64.tar.gz) — 124397789 байт; SHA-256 `d2fb4f7060669e81006824cd1688ee8f509bd6476dabc14d7d3a40558d505d07`
+- [diakitw-1.1.2-macos-unsigned-arm64.dmg](https://github.com/COINLOGY/diakitw/releases/download/v1.1.2/diakitw-1.1.2-macos-unsigned-arm64.dmg) — 2021041 байт; SHA-256 `6bb4dd97e86bbbd769b175aa11480c50ab98150a54412731bda8be2bd13aea31`
+- [diakitw-1.1.2-macos-unsigned-x86_64.dmg](https://github.com/COINLOGY/diakitw/releases/download/v1.1.2/diakitw-1.1.2-macos-unsigned-x86_64.dmg) — 2159977 байт; SHA-256 `a9fe4ca77531b3aae3d8816fa206fbc385e32e97e9c914ec73c757d02bb1a851`
+- [diakitw-android-1.1.2.apk](https://github.com/COINLOGY/diakitw/releases/download/v1.1.2/diakitw-android-1.1.2.apk) — 135951 байт; SHA-256 `1234032383eaf32d32710c33252ed39ec826149ff4e81507144a4fb3fc80df61`
+- [diakitw-1.1.2-windows-x64.zip](https://github.com/COINLOGY/diakitw/releases/download/v1.1.2/diakitw-1.1.2-windows-x64.zip) — 158460395 байт; SHA-256 `4e747b7a97fff55d3fe6bf9c7c141faeed3e9b0af386afbdfd79ce0589cda75c`
+- [diakitw-1.1.2-linux-x64.tar.gz](https://github.com/COINLOGY/diakitw/releases/download/v1.1.2/diakitw-1.1.2-linux-x64.tar.gz) — 124397789 байт; SHA-256 `d2fb4f7060669e81006824cd1688ee8f509bd6476dabc14d7d3a40558d505d07`
 
-[SHA256SUMS-1.1.1.txt](https://github.com/COINLOGY/diakitw/releases/download/v1.1.1/SHA256SUMS-1.1.1.txt) — сверьте скачанные байты.
+[SHA256SUMS-1.1.2.txt](https://github.com/COINLOGY/diakitw/releases/download/v1.1.2/SHA256SUMS-1.1.2.txt) — сверьте скачанные байты.
 
 ## Что нового
 
@@ -20,7 +20,7 @@ macOS показывает измеренную историю парка сер
 есть экспорт CSV, адрес выхода рядом со страной в меню-баре, интервал опроса 5–60 с
 с переиспользованием SSH-соединения. Android и desktop сохранили прежние возможности;
 проверка обновления по-прежнему отделена от установки. Полный список — в
-[примечаниях к выпуску](release/1.1.1.md).
+[примечаниях к выпуску](release/1.1.2.md).
 
 ## Подпись и установка
 
@@ -32,7 +32,7 @@ macOS показывает измеренную историю парка сер
 
 **Linux:** portable tar.gz; нужны графическая сессия и GTK/NSS/ALSA; исполняемый бит сохранён.
 
-**iOS 1.1.1 только компилируется и тестируется: установочного файла в выпуске нет.**
+**iOS 1.1.2 только компилируется и тестируется: установочного файла в выпуске нет.**
 
 Проверка версии и скачивание не равны автоматической установке: desktop/macOS устанавливаются вручную, Android передаёт проверенный APK системному установщику. Реальные циклы обновления на физических устройствах не подтверждены.
 

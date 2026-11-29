@@ -8,8 +8,8 @@ const workflow=()=>fs.readFileSync('../.github/workflows/desktop-111-candidate.y
 
 test('111 metadata and visible version agree, with Windows PE fixed and string versions',()=>{
  const app=require('../app/package.json'),build=require('../package.json');
- assert.equal(app.version,'1.1.1');assert.equal(app.displayVersion,'1.1.1');assert.equal(app.build,111);assert.equal(build.version,'1.1.1');
- const lock=require('../package-lock.json');assert.equal(lock.version,'1.1.1');assert.equal(lock.packages[''].version,'1.1.1');
+ assert.equal(app.version,'1.1.2');assert.equal(app.displayVersion,'1.1.2');assert.equal(app.build,111);assert.equal(build.version,'1.1.2');
+ const lock=require('../package-lock.json');assert.equal(lock.version,'1.1.2');assert.equal(lock.packages[''].version,'1.1.2');
  assert.match(html,/diakitw 1\.1\.1/);
  const builder=fs.readFileSync('scripts/build-v111.mjs','utf8');
  const pe=fs.readFileSync('scripts/normalize-pe-v111.mjs','utf8');
@@ -56,7 +56,7 @@ test('bundle verifier hashes nested runtime dependencies, not directories as fil
 
 test('111 candidate workflow binds exact source SHA, preserves archive modes and never publishes',()=>{
  const w=workflow();
- for(const s of ['feat/release-111-candidate','npm test','build-v111.mjs win32','build-v111.mjs linux','normalize-pe-v111.mjs','verify-bundles-v111.mjs','verify-upstream-v111.py','archive-v111.py','verify-archives-v111.py','source-commit.txt','GITHUB_SHA','diakitw-1.1.1-windows-x64.zip','diakitw-1.1.1-linux-x64.tar.gz','release-manifest-1.1.1.json'])assert.ok(w.includes(s),s);
+ for(const s of ['feat/release-111-candidate','npm test','build-v111.mjs win32','build-v111.mjs linux','normalize-pe-v111.mjs','verify-bundles-v111.mjs','verify-upstream-v111.py','archive-v111.py','verify-archives-v111.py','source-commit.txt','GITHUB_SHA','diakitw-1.1.2-windows-x64.zip','diakitw-1.1.2-linux-x64.tar.gz','release-manifest-1.1.2.json'])assert.ok(w.includes(s),s);
  assert.match(w,/if: github\.ref == 'refs\/heads\/feat\/release-111-candidate'/);
  assert.doesNotMatch(w,/gh release |overwrite: true|git push|pages|feed\.json/);
  const archive=fs.readFileSync('scripts/archive-v111.py','utf8');
