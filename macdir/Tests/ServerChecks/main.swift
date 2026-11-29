@@ -138,4 +138,7 @@ check(ServerGeoRules.isLookupAllowed("10.0.0.5") == false && ServerGeoRules.isLo
       && ServerGeoRules.isLookupAllowed("fe80::1") == false && ServerGeoRules.isLookupAllowed("88.214.54.180"), "private addresses are never requested")
 check(ServerGeoRules.isFresh(ServerGeo(address: "1.1.1.1", country: "X", countryCode: "DE", checkedAt: 0), now: 86_399)
       && !ServerGeoRules.isFresh(ServerGeo(address: "1.1.1.1", country: "X", countryCode: "DE", checkedAt: 0), now: 86_401), "country cache lasts a day")
+check(ServerGeo.manual(address: "1.2.3.4", countryCode: "DE")?.label == "🇩🇪 Германия", "manual country is localized and flagged")
+check(ServerGeo.manual(address: "1.2.3.4", countryCode: "de") == nil, "manual country needs an uppercase ISO code")
+check(ServerGeo.manual(address: "1.2.3.4", countryCode: "ZZ") == nil, "unknown ISO code is not accepted manually")
 print("\(count) server checks passed")

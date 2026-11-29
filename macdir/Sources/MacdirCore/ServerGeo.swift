@@ -24,6 +24,14 @@ public struct ServerGeo: Codable, Equatable {
   return "\(String(a))\(String(b))"
  }
 
+ /// Страна, выбранная владельцем вручную: показывается вместо ответа сервиса,
+ /// поэтому провайдер не может «переселить» сервер в другую страну.
+ public static func manual(address: String, countryCode: String) -> ServerGeo? {
+  guard let code = EgressLocation.validCountryCode(countryCode) else { return nil }
+  let name = Locale(identifier: "ru_RU").localizedString(forRegionCode: code) ?? code
+  return ServerGeo(address: address, country: name, countryCode: code, checkedAt: 0)
+ }
+
  /// «🇸🇪 Швеция». nil — страна неизвестна, и тогда в строке ничего не пишется
  /// вместо выдуманной страны.
  public var label: String? {

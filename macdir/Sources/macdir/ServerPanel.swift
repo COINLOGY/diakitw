@@ -107,13 +107,19 @@ import MacdirCore
   return host.trimmingCharacters(in: .whitespacesAndNewlines)
  }
  private func restoreGeo() { serverGeo = geoStore.load() }
+ /// Ручная страна из записи перекрывает ответ геосервиса: провайдер может
+ /// определить хостинг неверно, а владелец знает, где машина на самом деле.
+ func displayGeo(_ config: ServerConfig) -> ServerGeo? {
+  if let code = config.country, let manual = ServerGeo.manual(address: geoAddress(config), countryCode: code) { return manual }
+  return serverGeo[config.id]
+ }
  /// Спрашивает страну только если её нет или кэш старше суток. Приватные
  /// адреса и имена без точки не запрашиваются вовсе.
  private func refreshGeo() {
   let now = Date().timeIntervalSince1970
   for config in configs {
    let address = geoAddress(config)
-   guard ServerGeoRules.isLookupAllowed(address) else { continue }
+   guard config.country == nil, ServerGeoRules.isLookupAllowed(address) else { continue }
    if let cached = serverGeo[config.id], cached.address == address, ServerGeoRules.isFresh(cached, now: now) { continue }
    guard !geoInFlight.contains(config.id) else { continue }
    geoInFlight.insert(config.id)
@@ -142,6 +148,8 @@ import MacdirCore
  @Published var draftIdentity = ""
  @Published var draftDomain = ""
  @Published var draftIP = ""
+ /// Страна вручную: ISO-код, пусто — определяется автоматически.
+ @Published var draftCountry = ""
  // Keep the on-disk user@host representation; expose separate editable endpoint fields.
  var draftUser: String {
   get { String(draftTarget.split(separator: "@", omittingEmptySubsequences: false).first ?? "") }
@@ -183,12 +191,13 @@ import MacdirCore
  }
  func beginAdd() {
   editing = nil; draftPort = "22"; draftAuthentication = .key; draftPassword = ""
-  draftName = ""; draftTarget = ""; draftRole = "bot"; draftIdentity = ""; draftDomain = ""; draftIP = ""
+  draftName = ""; draftTarget = ""; draftRole = "bot"; draftIdentity = ""; draftDomain = ""; draftIP = ""; draftCountry = ""
   managementError = nil; adding = true
  }
  func beginEdit(_ config: ServerConfig) {
   editing = config; draftName = config.name; draftTarget = config.target; draftRole = config.role
   draftIdentity = config.identityFile ?? ""; draftDomain = config.domain ?? ""; draftIP = config.ipAddress ?? ""
+  draftCountry = config.country ?? ""
   draftPort = String(config.port); draftAuthentication = config.authentication; draftPassword = ""
   managementError = nil; adding = true
  }
@@ -203,7 +212,7 @@ import MacdirCore
    if draftAuthentication == .password && !replacesPassword {
     guard let old = editing, old.authentication == .password, old.target == draftTarget, old.port == port, reference != nil else { throw ServerCredentialError.missing }
    }
-   let config = ServerConfig(id: editing?.id ?? UUID().uuidString, name: draftName, target: draftTarget, identityFile: draftAuthentication == .key ? optional(draftIdentity) : nil, role: draftRole, domain: optional(draftDomain), ipAddress: optional(draftIP), authentication: draftAuthentication, port: port, passwordReference: reference)
+   let config = ServerConfig(id: editing?.id ?? UUID().uuidString, name: draftName, target: draftTarget, identityFile: draftAuthentication == .key ? optional(draftIdentity) : nil, role: draftRole, domain: optional(draftDomain), ipAddress: optional(draftIP), country: EgressLocation.validCountryCode(draftCountry.uppercased().trimmingCharacters(in: .whitespaces)), authentication: draftAuthentication, port: port, passwordReference: reference)
    _ = try config.sshArguments()
    if replacesPassword {
     try ServerPasswordStore.save(draftPassword, for: config, helper: ServerAskpass.helperPath); created = config
@@ -513,7 +522,7 @@ struct ServerPanel: View {
             .frame(width: 8, height: 8)
            VStack(alignment: .leading, spacing: 2) {
             Text(config.name).lineLimit(1)
-            Text(config.headerAddress + ":" + String(config.port)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            Text(config.headerAddress + ":" + String(config.port) + (model.displayGeo(config)?.label.map { " " + $0 } ?? "")).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
            }
            Spacer(minLength: 0)
           }.frame(maxWidth: .infinity, alignment: .leading)
@@ -533,7 +542,7 @@ struct ServerPanel: View {
          Button("Изменить") { model.beginEdit(config) }
          Button("Удалить из мониторинга", role: .destructive) { model.removing = config }
         }
-        ServerHostPanel(config: config, state: model.states[config.id] ?? ServerState(), geo: model.serverGeo[config.id], hardware: model.hardwareCache.snapshot(config), hardwareLabel: model.hardwareCache.label(config, now: context.date.timeIntervalSince1970), now: context.date.timeIntervalSince1970, busy: model.inFlight.contains(config.id), interval: model.refreshInterval, range: historyRange, selection: Binding(get: { model.selections[config.id] ?? "" }, set: { model.select($0, for: config.id) }))
+        ServerHostPanel(config: config, state: model.states[config.id] ?? ServerState(), geo: model.displayGeo(config), hardware: model.hardwareCache.snapshot(config), hardwareLabel: model.hardwareCache.label(config, now: context.date.timeIntervalSince1970), now: context.date.timeIntervalSince1970, busy: model.inFlight.contains(config.id), interval: model.refreshInterval, range: historyRange, selection: Binding(get: { model.selections[config.id] ?? "" }, set: { model.select($0, for: config.id) }))
        } else {
         HStack {
          Text("Все серверы").font(.title2.bold())
@@ -542,7 +551,7 @@ struct ServerPanel: View {
          Text("На связи: \(model.configs.filter { model.states[$0.id]?.current(now: context.date.timeIntervalSince1970) != nil }.count) / \(model.configs.count)").font(.caption).foregroundStyle(.secondary)
         }
         ForEach(model.configs) { config in
-         ServerFleetRow(config: config, state: model.states[config.id] ?? ServerState(), geo: model.serverGeo[config.id], hardware: model.hardwareCache.snapshot(config), now: context.date.timeIntervalSince1970, range: historyRange) {
+         ServerFleetRow(config: config, state: model.states[config.id] ?? ServerState(), geo: model.displayGeo(config), hardware: model.hardwareCache.snapshot(config), now: context.date.timeIntervalSince1970, range: historyRange) {
           model.selectedServerID = config.id
          }
         }
@@ -1010,6 +1019,8 @@ private struct ServerAddSheet: View {
     }
     TextField("Домен для заголовка (необязательно)", text: $model.draftDomain)
     TextField("IP для заголовка (необязательно)", text: $model.draftIP)
+    TextField("Страна вручную, ISO (необязательно, например DE)", text: $model.draftCountry)
+     .help("Две латинские буквы ISO 3166-1: страна с флагом показывается вместо ответа геосервиса.")
    }
    Text("Linux + python3: CPU, RAM, SWAP, диск / и интерфейсы. bot: vpn-bot, coinlogy-admin, coinlogy-monitor. agent: docker и контейнер emcx-hermes. Другие роли и произвольные команды не поддерживаются.").font(.caption).foregroundStyle(.secondary)
    Text("Нужен доверенный ключ хоста в known_hosts (для нестандартного порта — [хост]:порт). Проверка обязательна: новые ключи автоматически не принимаются. В режиме пароля SSH config, прокси, keyboard-interactive и 2FA не используются. Домен/IP выше — только подписи.").font(.caption).foregroundStyle(.secondary)

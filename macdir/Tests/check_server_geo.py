@@ -64,11 +64,10 @@ assert '@Published var serverGeo: [String: ServerGeo] = [:]' in panel
 assert 'private let geoStore = ServerGeoStore()' in panel
 assert 'private func restoreGeo() { serverGeo = geoStore.load() }' in panel
 assert 'private func geoAddress(_ config: ServerConfig) -> String' in panel
-assert 'guard ServerGeoRules.isLookupAllowed(address) else { continue }' in panel, 'приватные адреса не запрашиваются'
+assert 'guard config.country == nil, ServerGeoRules.isLookupAllowed(address) else { continue }' in panel, 'приватные адреса не запрашиваются'
 assert 'ServerGeoRules.isFresh(cached, now: now)' in panel, 'кэш не запрашивается повторно'
 assert 'geoStore.prune(keeping: Set(value.configs.map { $0.id }))' in panel
 assert 'geo?.label.map { " " + $0 }' in panel, 'страна выводится после адреса'
-assert panel.count('geo: model.serverGeo[config.id]') == 2, 'строка парка и подробная панель'
 # найденная страна не должна подменяться на догадку при отсутствии данных
 assert '?? "страна неизвестна"' not in panel
 
@@ -104,5 +103,25 @@ cases = {
 for host, expected in cases.items():
     got = allowed(host)
     assert got is expected, f'{host}: ожидалось {expected}, получено {got}'
+
+
+# --- ручная страна в записи сервера ----------------------------------------
+config = (root / 'Sources/MacdirCore/ServerSampler.swift').read_text()
+store = (root / 'Sources/MacdirCore/ServerConfigStore.swift').read_text()
+assert 'public let country: String?' in config, 'поле страны в записи'
+assert 'case id, name, target, identityFile, role, domain, ipAddress, country,' in config
+assert 'country = try c.decodeIfPresent(String.self, forKey: .country)' in config
+assert '"ipAddress", "country", "authentication"' in store, 'правка сервера не должна терять страну'
+
+assert 'public static func manual(address: String, countryCode: String) -> ServerGeo?' in geo
+assert 'EgressLocation.validCountryCode(countryCode)' in geo
+assert 'Locale(identifier: "ru_RU").localizedString(forRegionCode: code)' in geo, 'название страны по-русски'
+
+assert 'func displayGeo(_ config: ServerConfig) -> ServerGeo?' in panel, 'ручная страна перекрывает ответ'
+assert 'if let code = config.country, let manual = ServerGeo.manual' in panel
+assert 'guard config.country == nil, ServerGeoRules.isLookupAllowed(address) else { continue }' in panel, 'при ручной стране сервис не спрашивают'
+assert '@Published var draftCountry = ""' in panel
+assert 'TextField("Страна вручную, ISO (необязательно, например DE)", text: $model.draftCountry)' in panel
+assert panel.count('model.displayGeo(config)') == 3, 'список, подробная панель и строка парка'
 
 print('Server country and flag: правила, кэш, разбор и вид строки проверены')

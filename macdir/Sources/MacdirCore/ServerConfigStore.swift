@@ -32,7 +32,7 @@ public struct ServerConfigStore {
   var objects = try objects(expected.data)
   guard let index = objects.firstIndex(where: { $0["id"] as? String == config.id }) else { throw Failure.changed }
   let encoded = try JSONSerialization.jsonObject(with: JSONEncoder().encode(config)) as! [String: Any]
-  for key in ["id", "name", "target", "identityFile", "role", "domain", "ipAddress", "authentication", "port", "passwordReference"] { objects[index][key] = encoded[key] }
+  for key in ["id", "name", "target", "identityFile", "role", "domain", "ipAddress", "country", "authentication", "port", "passwordReference"] { objects[index][key] = encoded[key] }
   return try save(objects, expected: expected)
  }
  public func remove(id: String, expected: Snapshot) throws -> Snapshot {
