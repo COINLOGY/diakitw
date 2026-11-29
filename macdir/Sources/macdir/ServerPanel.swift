@@ -569,35 +569,7 @@ struct ServerPanel: View {
     if let status = model.exportStatus { Text(status).font(.caption).foregroundStyle(.secondary).textSelection(.enabled) }
     if let alert = model.lastAlert { Text("Последнее оповещение: " + alert).font(.caption).foregroundStyle(.orange).lineLimit(2) }
     TimelineView(.periodic(from: .now, by: 1)) { context in
-     HStack(alignment: .top, spacing: 14) {
-      ServerTreePanel(model: model, expanded: $treeExpanded, now: context.date.timeIntervalSince1970)
-      VStack(alignment: .leading, spacing: 12) {
-       if let id = model.selectedServerID, let config = model.configs.first(where: { $0.id == id }) {
-        HStack {
-         Text("Выбранное подключение").font(.headline)
-         Spacer()
-         historyPicker
-         Button("Изменить") { model.beginEdit(config) }
-         Button("Удалить из мониторинга", role: .destructive) { model.removing = config }
-        }
-        ServerHostPanel(config: config, state: model.states[config.id] ?? ServerState(), geo: model.displayGeo(config), hardware: model.hardwareCache.snapshot(config), hardwareLabel: model.hardwareCache.label(config, now: context.date.timeIntervalSince1970), now: context.date.timeIntervalSince1970, busy: model.inFlight.contains(config.id), interval: model.refreshInterval, range: historyRange, selection: Binding(get: { model.selections[config.id] ?? "" }, set: { model.select($0, for: config.id) }))
-       } else {
-        HStack {
-         Text("Все серверы").font(.title2.bold())
-         Spacer()
-         historyPicker
-         Text("На связи: \(model.configs.filter { model.states[$0.id]?.current(now: context.date.timeIntervalSince1970) != nil }.count) / \(model.configs.count)").font(.caption).foregroundStyle(.secondary)
-        }
-        ForEach(model.configs) { config in
-         ServerFleetRow(config: config, state: model.states[config.id] ?? ServerState(), geo: model.displayGeo(config), hardware: model.hardwareCache.snapshot(config), now: context.date.timeIntervalSince1970, range: historyRange) {
-          model.selectedServerID = config.id
-         }
-        }
-        if model.configs.isEmpty { Text("Сохранённых подключений пока нет. Нажмите «Добавить сервер».").foregroundStyle(.secondary) }
-        Text("Показатели каждого сервера отдельно; проценты разных машин не складываются.").font(.caption).foregroundStyle(.secondary)
-       }
-      }.frame(maxWidth: .infinity, alignment: .topLeading)
-     }
+     ServerWorkspace(model: model, treeExpanded: $treeExpanded, historyRange: $historyRange, now: context.date.timeIntervalSince1970)
     }
     Text("CPU: дельта за 1 с по всем ядрам · RAM: MemTotal − MemAvailable · диск: / · трафик одного интерфейса, без суммы мостов. Старше 90 с — Н/Д. Опрос идёт и в фоне: история копится, пока приложение запущено, даже если окно свёрнуто или открыт другой раздел.")
      .font(.caption).foregroundStyle(.secondary)
@@ -612,6 +584,48 @@ struct ServerPanel: View {
    Text("\(config.name) · \(config.target)\nТолько из локального мониторинга. Сервер, службы, SSH-ключи, config и known_hosts не изменяются. Сохранённый пароль только этой записи diakitw будет удалён из Связки ключей. SSH-запрос отменяется.")
   }
  }
+}
+
+/// Правая область: выбранный сервер или весь парк. Отдельный View: внутри
+/// TimelineView иначе не выводится тип всего экрана и сборка падает.
+private struct ServerWorkspace: View {
+ @ObservedObject var model: ServersModel
+ @Binding var treeExpanded: Bool
+ @Binding var historyRange: ServerHistoryRange
+ let now: Double
+
+ var body: some View {
+   HStack(alignment: .top, spacing: 14) {
+    ServerTreePanel(model: model, expanded: $treeExpanded, now: now)
+    VStack(alignment: .leading, spacing: 12) {
+     if let id = model.selectedServerID, let config = model.configs.first(where: { $0.id == id }) {
+      HStack {
+       Text("Выбранное подключение").font(.headline)
+       Spacer()
+       historyPicker
+       Button("Изменить") { model.beginEdit(config) }
+       Button("Удалить из мониторинга", role: .destructive) { model.removing = config }
+      }
+      ServerHostPanel(config: config, state: model.states[config.id] ?? ServerState(), geo: model.displayGeo(config), hardware: model.hardwareCache.snapshot(config), hardwareLabel: model.hardwareCache.label(config, now: now), now: now, busy: model.inFlight.contains(config.id), interval: model.refreshInterval, range: historyRange, selection: Binding(get: { model.selections[config.id] ?? "" }, set: { model.select($0, for: config.id) }))
+     } else {
+      HStack {
+       Text("Все серверы").font(.title2.bold())
+       Spacer()
+       historyPicker
+       Text("На связи: \(model.configs.filter { model.states[$0.id]?.current(now: now) != nil }.count) / \(model.configs.count)").font(.caption).foregroundStyle(.secondary)
+      }
+      ForEach(model.configs) { config in
+       ServerFleetRow(config: config, state: model.states[config.id] ?? ServerState(), geo: model.displayGeo(config), hardware: model.hardwareCache.snapshot(config), now: now, range: historyRange) {
+        model.selectedServerID = config.id
+       }
+      }
+      if model.configs.isEmpty { Text("Сохранённых подключений пока нет. Нажмите «Добавить сервер».").foregroundStyle(.secondary) }
+      Text("Показатели каждого сервера отдельно; проценты разных машин не складываются.").font(.caption).foregroundStyle(.secondary)
+     }
+    }.frame(maxWidth: .infinity, alignment: .topLeading)
+   }
+ }
+
  private var historyPicker: some View {
   HStack(spacing: 4) {
    ForEach(ServerHistoryRange.allCases, id: \.self) { value in
