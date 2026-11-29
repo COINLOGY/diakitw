@@ -8,7 +8,7 @@ VERSION, BUILD = '1.1.1', 111
 BASE = 'https://github.com/COINLOGY/diakitw/releases/download/v1.1.1/'
 # Порядок платформ в manifest.json: две архитектуры Mac, затем Windows, Linux, Android.
 KEYS = {'mac-silicon': 'macos-arm64', 'mac-intel': 'macos-x86_64',
-        'windows-x64': 'windows-x64', 'linux-x64': 'linux-x64', 'android': 'android'}
+        'android': 'android', 'windows': 'windows-x64', 'linux': 'linux-x64'}
 
 
 class Publication111(unittest.TestCase):
