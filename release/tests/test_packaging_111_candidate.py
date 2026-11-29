@@ -46,7 +46,7 @@ class Packaging111(unittest.TestCase):
         self.assertIn('MACDIR_SIGNING_MODE', mac)
         self.assertNotIn('release create', mac)
         self.assertIn('diakitw-1.1.2', (R / 'macdir/ci-build.sh').read_text())
-        self.assertIn("'build': '111'", (R / 'macdir/Tests/verify_ci_artifacts.py').read_text())
+        self.assertIn("'build': '112'", (R / 'macdir/Tests/verify_ci_artifacts.py').read_text())
         ios = (R / '.github/workflows/ios-build-111.yml').read_text()
         self.assertIn('feat/release-111-candidate', ios)
         self.assertNotIn('upload-artifact@', ios)

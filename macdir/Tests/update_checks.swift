@@ -30,10 +30,10 @@ final class FixtureProtocol: URLProtocol {
         func select(_ d: Data, channel: String = "preview", platform: String = "macos-arm64", current: String = "0.5.3", build: Int = 53) throws -> UpdateContract.Offer? {
             try UpdateContract.select(d, channel: channel, platform: platform, current: current, currentBuild: build)
         }
-        require(UpdateContract.version == "1.1.2" && UpdateContract.build == 111, "numeric Mac identity")
+        require(UpdateContract.version == "1.1.2" && UpdateContract.build == 112, "numeric Mac identity")
         let nextRelease = try fixture(version: "1.1.2", build: 112)
         require(try UpdateContract.select(nextRelease, channel: "preview", platform: "macos-arm64", current: "1.0.0", currentBuild: 100)?.version == "1.1.2", "1.0.0 sees 1.1.2")
-        require(try UpdateContract.select(nextRelease, channel: "preview", platform: "macos-arm64", current: "1.0.1", currentBuild: 101)?.build == 111, "1.0.1 updates to 1.1.2")
+        require(try UpdateContract.select(nextRelease, channel: "preview", platform: "macos-arm64", current: "1.0.1", currentBuild: 101)?.build == 112, "1.0.1 updates to 1.1.2")
         require(try UpdateContract.select(nextRelease, channel: "preview", platform: "macos-arm64") == nil, "1.1.2 does not self-offer")
         require(try UpdateContract.select(try fixture(version: "1.1.2", build: 112), channel: "preview", platform: "macos-arm64")?.build == 112, "newer build of same version offered")
         let nextIOS = try fixture(version: "1.1.2", build: 112, platform: "ios-unsigned")

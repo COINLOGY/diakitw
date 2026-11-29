@@ -5,23 +5,23 @@ import re
 
 root = Path(__file__).resolve().parents[1]
 info = plistlib.loads((root / "Info.plist").read_bytes())
-assert (info["CFBundleShortVersionString"], info["CFBundleVersion"]) == ("1.1.2", "111")
+assert (info["CFBundleShortVersionString"], info["CFBundleVersion"]) == ("1.1.2", "112")
 project = (root / "diakitw.xcodeproj/project.pbxproj").read_text()
 assert project.count("MARKETING_VERSION = 1.1.2;CURRENT_PROJECT_VERSION = 112;") == 2
 view = (root / "Sources/DiakitwApp.swift").read_text()
-assert "1.1.2 · iOS · build 111" in view
+assert "1.1.2 · iOS · build 112" in view
 assert "@StateObject private var updates = UpdateChecker()" in view
 assert "updates.setForeground(phase == .active)" in view
 assert not re.search(r"(?:cycleCount|batteryCycleCount|циклов батареи)", view, re.I)
 checker = (root / "Sources/UpdateChecker.swift").read_text()
 for branch in (r"#if os\(macOS\)", r"#else"):
-    assert re.search(branch + r'\s+public static let version = "1.1.2"\s+public static let build = 111', checker)
+    assert re.search(branch + r'\s+public static let version = "1.1.2"\s+public static let build = 112', checker)
 assert "performCheck(manual: false, forceAtLaunch: isStartup)" in checker
 assert 'return "ios-unsigned"' in checker
 assert 'case "ios-unsigned": expected = "diakitw-\\(text)-ios-UNSIGNED-device.app.zip"' in checker
 checks = (root / "Tests/update_checks.swift").read_text()
 assert 'fixture(version: "1.1.2", build: 112, platform: "ios-unsigned")' in checks
-assert 'current: "1.0.4", currentBuild: 104)?.build == 111' in checks
+assert 'current: "1.0.4", currentBuild: 104)?.build == 112' in checks
 assert '"1.1.2 iOS does not self-offer"' in checks
 section = (root / "Sources/UpdateSection.swift").read_text()
 assert 'Button("Открыть страницу релиза") { openURL(offer.releasePage) }' in section

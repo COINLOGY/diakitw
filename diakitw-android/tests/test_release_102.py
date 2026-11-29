@@ -15,7 +15,7 @@ class Release102(unittest.TestCase):
         self.assertNotIn("/updates/v1.json", updates)
         self.assertIn('compare(v,installedVersion)<=0||build<=installedBuild', updates)
         self.assertIn('"appVersion","1.1.2"', report)
-        self.assertIn('"build",111', report)
+        self.assertIn('"build",112', report)
         self.assertIn('Обновления · 1.1.2 (112)', activity)
         self.assertIn('Обзор · diakitw 1.1.2', activity)
 

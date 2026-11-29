@@ -10,4 +10,4 @@ class CpuLayout(unittest.TestCase):
  def test_version(self):
   gradle=(R/'app/build.gradle').read_text()
   self.assertIn("versionName '1.1.2'",gradle)
-  self.assertRegex(gradle,r'\bversionCode\s+111\b')
+  self.assertRegex(gradle,r'\bversionCode\s+112\b')

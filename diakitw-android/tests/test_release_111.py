@@ -12,7 +12,7 @@ class Release111(unittest.TestCase):
         self.assertIn("versionCode 112; versionName '1.1.2'", gradle)
         self.assertIn('Обновления · 1.1.2 (112)', activity)
         self.assertIn('Обзор · diakitw 1.1.2', activity)
-        for text in ('diakitw 1.1.2 · ', '"appVersion","1.1.2"', '"build",111'):
+        for text in ('diakitw 1.1.2 · ', '"appVersion","1.1.2"', '"build",112'):
             self.assertIn(text, report)
 
     def test_signed_candidate_keeps_identity_and_fails_closed(self):

@@ -8,16 +8,16 @@ const workflow=()=>fs.readFileSync('../.github/workflows/desktop-111-candidate.y
 
 test('111 metadata and visible version agree, with Windows PE fixed and string versions',()=>{
  const app=require('../app/package.json'),build=require('../package.json');
- assert.equal(app.version,'1.1.2');assert.equal(app.displayVersion,'1.1.2');assert.equal(app.build,111);assert.equal(build.version,'1.1.2');
+ assert.equal(app.version,'1.1.2');assert.equal(app.displayVersion,'1.1.2');assert.equal(app.build,112);assert.equal(build.version,'1.1.2');
  const lock=require('../package-lock.json');assert.equal(lock.version,'1.1.2');assert.equal(lock.packages[''].version,'1.1.2');
- assert.match(html,/diakitw 1\.1\.1/);
+ assert.match(html,/diakitw 1\.1\.2/);
  const builder=fs.readFileSync('scripts/build-v111.mjs','utf8');
  const pe=fs.readFileSync('scripts/normalize-pe-v111.mjs','utf8');
  const verify=fs.readFileSync('scripts/verify-bundles-v111.mjs','utf8');
- for(const source of [builder,pe,verify])assert.match(source,/1\.1\.1/);
- assert.match(builder,/buildVersion:'1\.1\.1\.111'/);
+ for(const source of [builder,pe,verify])assert.match(source,/1\.1\.2/);
+ assert.match(builder,/buildVersion:'1\.1\.2\.112'/);
  assert.match(pe,/setFileVersion\(1,0,7,111,0\)/);
- assert.match(verify,/FileVersion==='1\.1\.1\.111'/);
+ assert.match(verify,/FileVersion==='1\.1\.2\.112'/);
 });
 
 test('compact layout groups existing measured resources with network, then disk and honest explorer',()=>{

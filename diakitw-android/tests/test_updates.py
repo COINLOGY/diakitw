@@ -13,7 +13,7 @@ class UpdatesWiring(unittest.TestCase):
   updates=(R/'app/src/main/java/app/diakitw/Updates.java').read_text()
   self.assertIn("versionCode 112; versionName '1.1.2'",gradle)
   self.assertIn('"appVersion","1.1.2"',report)
-  self.assertIn('"build",111',report)
+  self.assertIn('"build",112',report)
   self.assertIn('diakitw 1.1.2 · ',report)
   self.assertIn('Обновления · 1.1.2 (112)',activity)
   self.assertIn('Обзор · diakitw 1.1.2',activity)

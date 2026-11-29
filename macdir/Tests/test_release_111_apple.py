@@ -11,11 +11,11 @@ for root in (ios,):
     checker = root / ('Sources/MacdirCore/UpdateChecker.swift' if root == mac else 'Sources/UpdateChecker.swift')
     source = checker.read_text()
     assert source.count('public static let version = "1.1.2"') == 2
-    assert source.count('public static let build = 111') == 2
+    assert source.count('public static let build = 112') == 2
 assert 'public static let version = "1.1.2"' in (mac / 'Sources/MacdirCore/UpdateChecker.swift').read_text()
 assert '.applicationVersion: "1.1.2"' in (mac / 'Sources/macdir/main.swift').read_text()
 assert 'diakitw 1.1.2 (112)' in (mac / 'Sources/macdir/UpdateMenu.swift').read_text()
-assert '1.1.2 · iOS · build 111' in (ios / 'Sources/DiakitwApp.swift').read_text()
+assert '1.1.2 · iOS · build 112' in (ios / 'Sources/DiakitwApp.swift').read_text()
 assert (ios / 'diakitw.xcodeproj/project.pbxproj').read_text().count('MARKETING_VERSION = 1.1.2;CURRENT_PROJECT_VERSION = 112;') == 2
 assert "VERSION = '1.1.2'" in (mac / 'package-diagnostics-dmg.py').read_text()
 assert "BUILD = '112'" in (mac / 'package-diagnostics-dmg.py').read_text()

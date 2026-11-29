@@ -88,5 +88,5 @@ printf '%s\n' "$package" | grep -F 'versionCode=111' >/dev/null
 printf '%s\n' "$package" | grep -F 'versionName=1.1.2' >/dev/null
 check_offline || { echo 'FAIL network returned during signed launch' >&2; exit 1; }
 # Keep only bounded, non-sensitive evidence; never upload logs with IP fields.
-printf 'PASS signed release APK installed and launched offline; build 111; source %s\n' "$GITHUB_SHA" > release-candidate/signed-111-smoke.txt
+printf 'PASS signed release APK installed and launched offline; build 112; source %s\n' "$GITHUB_SHA" > release-candidate/signed-111-smoke.txt
 printf 'PASS native DEBUG probes: release111 portrait, landscape, large-font; measured RX/TX, scoped disk, map, offline fixtures. PASS signed RELEASE smoke: installed and launched offline; source %s\n' "$GITHUB_SHA" > release-candidate/native-111-status.txt

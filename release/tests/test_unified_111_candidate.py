@@ -15,14 +15,14 @@ class Unified111Candidate(unittest.TestCase):
                 info = plistlib.load(source)
             self.assertEqual(
                 (info["CFBundleShortVersionString"], int(info["CFBundleVersion"])),
-                ("1.1.2", 111),
+                ("1.1.2", 112),
                 platform,
             )
 
     def test_android_package_version(self):
         source = (ROOT / "diakitw-android/app/build.gradle").read_text()
-        self.assertRegex(source, r"\bversionCode\s+111\b")
-        self.assertRegex(source, r"\bversionName\s+['\"]1\.1\.1['\"]")
+        self.assertRegex(source, r"\bversionCode\s+112\b")
+        self.assertRegex(source, r"\bversionName\s+['\"]1\.1\.2['\"]")
 
     def test_desktop_package_versions(self):
         for path in (
@@ -33,7 +33,7 @@ class Unified111Candidate(unittest.TestCase):
             data = json.loads((ROOT / path).read_text())
             self.assertEqual(data["version"], "1.1.2", path)
         app = json.loads((ROOT / "diakitw-desktop/app/package.json").read_text())
-        self.assertEqual(app["build"], 111)
+        self.assertEqual(app["build"], 112)
         self.assertIn("diakitw 1.1.2", (ROOT / "diakitw-desktop/app/index.html").read_text())
 
     def test_apple_updater_versions_in_both_compile_branches(self):
@@ -49,7 +49,7 @@ class Unified111Candidate(unittest.TestCase):
             )
             self.assertEqual(
                 re.findall(r"public static let build = (\d+)", source),
-                ["111", "111"],
+                ["112", "112"],
                 path,
             )
 
@@ -57,7 +57,7 @@ class Unified111Candidate(unittest.TestCase):
         expectations = {
             "macdir/Sources/macdir/main.swift": 'applicationVersion: "1.1.2"',
             "macdir/Sources/macdir/UpdateMenu.swift": 'diakitw 1.1.2 (112)',
-            "ios/Sources/DiakitwApp.swift": '1.1.2 · iOS · build 111',
+            "ios/Sources/DiakitwApp.swift": '1.1.2 · iOS · build 112',
             "diakitw-android/app/src/main/java/app/diakitw/MainActivity.java": 'Обновления · 1.1.2 (112)',
             "diakitw-android/app/src/main/java/app/diakitw/SpeedReport.java": '"appVersion","1.1.2"',
             "macdir/package-diagnostics-dmg.py": "VERSION = '1.1.2'",
@@ -65,9 +65,9 @@ class Unified111Candidate(unittest.TestCase):
         }
         for path, token in expectations.items():
             self.assertIn(token, (ROOT / path).read_text(), path)
-        self.assertIn("'build',111", (ROOT / "diakitw-android/app/src/main/java/app/diakitw/SpeedReport.java").read_text().replace('"build",', "'build',"))
+        self.assertIn("'build',112", (ROOT / "diakitw-android/app/src/main/java/app/diakitw/SpeedReport.java").read_text().replace('"build",', "'build',"))
         package = (ROOT / "macdir/package-diagnostics-dmg.py").read_text()
-        self.assertIn("BUILD = '111'", package)
+        self.assertIn("BUILD = '112'", package)
         self.assertIn('README-diakitw-1.1.2-RU.txt', package)
 
 

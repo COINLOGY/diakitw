@@ -232,7 +232,7 @@ struct ContentView: View {
                     .background(Theme.panel, in: RoundedRectangle(cornerRadius: 18))
                 UpdateSection(checker: updates)
                 }
-                Text("1.1.2 · iOS · build 111").font(.caption2).foregroundStyle(Theme.muted)
+                Text("1.1.2 · iOS · build 112").font(.caption2).foregroundStyle(Theme.muted)
             }.padding(16).frame(maxWidth: 1000)
                 .frame(maxWidth: .infinity)
         }

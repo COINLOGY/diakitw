@@ -11,10 +11,10 @@ public enum UpdateContract {
     public static let cap = 32 * 1024
     #if os(macOS)
     public static let version = "1.1.2"
-    public static let build = 111
+    public static let build = 112
     #else
     public static let version = "1.1.2"
-    public static let build = 111
+    public static let build = 112
     #endif
     public enum Failure: Error { case invalid, http, oversized }
     public struct Version: Comparable, Equatable {
