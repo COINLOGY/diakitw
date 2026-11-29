@@ -35,7 +35,7 @@ final class FixtureProtocol: URLProtocol {
         require(try UpdateContract.select(nextRelease, channel: "preview", platform: "macos-arm64", current: "1.0.0", currentBuild: 100)?.version == "1.1.2", "1.0.0 sees 1.1.2")
         require(try UpdateContract.select(nextRelease, channel: "preview", platform: "macos-arm64", current: "1.0.1", currentBuild: 101)?.build == 112, "1.0.1 updates to 1.1.2")
         require(try UpdateContract.select(nextRelease, channel: "preview", platform: "macos-arm64") == nil, "1.1.2 does not self-offer")
-        require(try UpdateContract.select(try fixture(version: "1.1.2", build: 112), channel: "preview", platform: "macos-arm64")?.build == 112, "newer build of same version offered")
+        require(try UpdateContract.select(try fixture(version: "1.1.2", build: 113), channel: "preview", platform: "macos-arm64")?.build == 113, "newer build of same version offered")
         let nextIOS = try fixture(version: "1.1.2", build: 112, platform: "ios-unsigned")
         require(try UpdateContract.select(nextIOS, channel: "preview", platform: "ios-unsigned", current: "1.0.0", currentBuild: 100)?.version == "1.1.2", "older iOS sees matching asset")
         require(try UpdateContract.select(nextIOS, channel: "preview", platform: "ios-unsigned") == nil, "1.1.2 iOS does not self-offer")
