@@ -28,18 +28,18 @@ class Release103(unittest.TestCase):
 
     def test_mac_identity_and_package(self):
         info = plistlib.loads((ROOT / 'Info.plist').read_bytes())
-        self.assertEqual((info['CFBundleShortVersionString'], info['CFBundleVersion']), ('1.1.1', '111'))
+        self.assertEqual((info['CFBundleShortVersionString'], info['CFBundleVersion']), ('1.1.2', '112'))
         self.assertEqual(info['CFBundleIdentifier'], 'local.emcx.macdir')
-        self.assertIn('.applicationVersion: "1.1.1"', (ROOT / 'Sources/macdir/main.swift').read_text())
-        self.assertIn('diakitw 1.1.1 (111)', (ROOT / 'Sources/macdir/UpdateMenu.swift').read_text())
+        self.assertIn('.applicationVersion: "1.1.2"', (ROOT / 'Sources/macdir/main.swift').read_text())
+        self.assertIn('diakitw 1.1.2 (112)', (ROOT / 'Sources/macdir/UpdateMenu.swift').read_text())
         checker = (ROOT / 'Sources/MacdirCore/UpdateChecker.swift').read_text()
-        self.assertEqual(checker.count('public static let version = "1.1.1"'), 2)
-        self.assertEqual(checker.count('public static let build = 111'), 2)
-        self.assertIn('#else\n    public static let version = "1.1.1"\n    public static let build = 111', checker)
+        self.assertEqual(checker.count('public static let version = "1.1.2"'), 2)
+        self.assertEqual(checker.count('public static let build = 112'), 2)
+        self.assertIn('#else\n    public static let version = "1.1.2"\n    public static let build = 112', checker)
         spec = importlib.util.spec_from_file_location('packager', ROOT / 'package-diagnostics-dmg.py')
         packager = importlib.util.module_from_spec(spec); spec.loader.exec_module(packager)
-        self.assertEqual((packager.VERSION, packager.BUILD), ('1.1.1', '111'))
-        self.assertEqual(packager.artifact_paths(ROOT, 'arm64')['dmg'].name, 'diakitw-1.1.1-macos-arm64.dmg')
+        self.assertEqual((packager.VERSION, packager.BUILD), ('1.1.2', '112'))
+        self.assertEqual(packager.artifact_paths(ROOT, 'arm64')['dmg'].name, 'diakitw-1.1.2-macos-arm64.dmg')
         self.assertTrue((ROOT / 'assets' / packager.README).is_file())
 
     def test_signing_and_notarization_fail_closed(self):
@@ -66,7 +66,7 @@ class Release103(unittest.TestCase):
         self.assertIn('MACDIR_SIGNING_P12_BASE64', workflow)
         self.assertIn('MACDIR_NOTARY_KEY_BASE64', workflow)
         self.assertIn('macos-111-build-only', workflow)
-        self.assertIn('diakitw-1.1.1-macos-arm64.dmg', workflow)
+        self.assertIn('diakitw-1.1.2-macos-arm64.dmg', workflow)
         self.assertNotIn('release create', workflow)
 
     def test_signature_metadata_rejects_adhoc_and_missing_runtime(self):

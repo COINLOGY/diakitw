@@ -11,6 +11,10 @@ import MacdirCore
  @Published var configError: String?
  @Published var inFlight: Set<String> = []
  @Published var hardwareCache = ServerHardwareCache()
+ /// Страна сервера: ключ — id записи, значение — адрес и геоданные из кэша на диске.
+ @Published var serverGeo: [String: ServerGeo] = [:]
+ private let geoStore = ServerGeoStore()
+ private var geoInFlight: Set<String> = []
  private var hardwareInFlight: Set<String> = []
  private var polling: Task<Void, Never>?
  private var visible = false
@@ -97,6 +101,40 @@ import MacdirCore
    var state = ServerState(); state.restore(snapshot, now: now); states[config.id] = state
   }
  }
+ /// Адрес для геозапроса: сначала явный IP из записи, иначе хост из user@host.
+ private func geoAddress(_ config: ServerConfig) -> String {
+  let host = config.ipAddress ?? String(config.target.split(separator: "@").last ?? "")
+  return host.trimmingCharacters(in: .whitespacesAndNewlines)
+ }
+ private func restoreGeo() { serverGeo = geoStore.load() }
+ /// Ручная страна из записи перекрывает ответ геосервиса: провайдер может
+ /// определить хостинг неверно, а владелец знает, где машина на самом деле.
+ func displayGeo(_ config: ServerConfig) -> ServerGeo? {
+  if let code = config.country, let manual = ServerGeo.manual(address: geoAddress(config), countryCode: code) { return manual }
+  return serverGeo[config.id]
+ }
+ /// Спрашивает страну только если её нет или кэш старше суток. Приватные
+ /// адреса и имена без точки не запрашиваются вовсе.
+ private func refreshGeo() {
+  let now = Date().timeIntervalSince1970
+  for config in configs {
+   let address = geoAddress(config)
+   guard config.country == nil, ServerGeoRules.isLookupAllowed(address) else { continue }
+   if let cached = serverGeo[config.id], cached.address == address, ServerGeoRules.isFresh(cached, now: now) { continue }
+   guard !geoInFlight.contains(config.id) else { continue }
+   geoInFlight.insert(config.id)
+   Task { [weak self] in
+    let geo = await ServerGeoLookup.fetch(address)
+    guard let self else { return }
+    self.geoInFlight.remove(config.id)
+    guard let geo, geo.address == address else { return }
+    // Пока шёл запрос, запись могли изменить или удалить.
+    guard self.configs.contains(where: { $0.id == config.id && self.geoAddress($0) == address }) else { return }
+    self.serverGeo[config.id] = geo
+    self.geoStore.save(self.serverGeo)
+   }
+  }
+ }
  private func persistHistory(_ id: String, force: Bool = false) {
   let now = Date().timeIntervalSince1970
   if !force, let last = lastSaved[id], now - last < ServersModel.historySaveInterval { return }
@@ -110,6 +148,8 @@ import MacdirCore
  @Published var draftIdentity = ""
  @Published var draftDomain = ""
  @Published var draftIP = ""
+ /// Страна вручную: ISO-код, пусто — определяется автоматически.
+ @Published var draftCountry = ""
  // Keep the on-disk user@host representation; expose separate editable endpoint fields.
  var draftUser: String {
   get { String(draftTarget.split(separator: "@", omittingEmptySubsequences: false).first ?? "") }
@@ -136,6 +176,9 @@ import MacdirCore
   snapshot = value; configs = value.configs; configError = nil
   if let selectedServerID, new[selectedServerID] == nil { self.selectedServerID = nil }
   restoreHistories()
+  restoreGeo()
+  geoStore.prune(keeping: Set(value.configs.map { $0.id }))
+  refreshGeo()
  }
  func reload() {
   do { apply(try store.load()) }
@@ -148,12 +191,13 @@ import MacdirCore
  }
  func beginAdd() {
   editing = nil; draftPort = "22"; draftAuthentication = .key; draftPassword = ""
-  draftName = ""; draftTarget = ""; draftRole = "bot"; draftIdentity = ""; draftDomain = ""; draftIP = ""
+  draftName = ""; draftTarget = ""; draftRole = "bot"; draftIdentity = ""; draftDomain = ""; draftIP = ""; draftCountry = ""
   managementError = nil; adding = true
  }
  func beginEdit(_ config: ServerConfig) {
   editing = config; draftName = config.name; draftTarget = config.target; draftRole = config.role
   draftIdentity = config.identityFile ?? ""; draftDomain = config.domain ?? ""; draftIP = config.ipAddress ?? ""
+  draftCountry = config.country ?? ""
   draftPort = String(config.port); draftAuthentication = config.authentication; draftPassword = ""
   managementError = nil; adding = true
  }
@@ -168,7 +212,7 @@ import MacdirCore
    if draftAuthentication == .password && !replacesPassword {
     guard let old = editing, old.authentication == .password, old.target == draftTarget, old.port == port, reference != nil else { throw ServerCredentialError.missing }
    }
-   let config = ServerConfig(id: editing?.id ?? UUID().uuidString, name: draftName, target: draftTarget, identityFile: draftAuthentication == .key ? optional(draftIdentity) : nil, role: draftRole, domain: optional(draftDomain), ipAddress: optional(draftIP), authentication: draftAuthentication, port: port, passwordReference: reference)
+   let config = ServerConfig(id: editing?.id ?? UUID().uuidString, name: draftName, target: draftTarget, identityFile: draftAuthentication == .key ? optional(draftIdentity) : nil, role: draftRole, domain: optional(draftDomain), ipAddress: optional(draftIP), country: EgressLocation.validCountryCode(draftCountry.uppercased().trimmingCharacters(in: .whitespaces)), authentication: draftAuthentication, port: port, passwordReference: reference)
    _ = try config.sshArguments()
    if replacesPassword {
     try ServerPasswordStore.save(draftPassword, for: config, helper: ServerAskpass.helperPath); created = config
@@ -267,6 +311,7 @@ import MacdirCore
  }
  func refresh() {
   guard visible else { return }
+  refreshGeo()
   for config in configs where !hardwareInFlight.contains(config.id) && hardwareCache.needsRefresh(config, now: Date().timeIntervalSince1970) {
    guard let generation = generations[config.id] else { continue }
    hardwareInFlight.insert(config.id)
@@ -413,12 +458,78 @@ private func fleetStatusLine(state: ServerState, now: Double) -> String {
  return parts.joined(separator: " · ")
 }
 
+/// Адрес с портом и страной. Собирается отдельной функцией, иначе SwiftUI
+/// не успевает вывести тип длинного выражения внутри Text.
+private func addressWithCountry(_ base: String, _ geo: ServerGeo?) -> String {
+ guard let label = geo?.label else { return base }
+ return base + " " + label
+}
+
 private func gibText(_ bytes: Double) -> String {
  let gib = bytes / 1_073_741_824
  if gib >= 1 { return String(format: "%.1f ГБ", gib) }
  return String(format: "%.0f МБ", bytes / 1_048_576)
 }
 
+
+/// Левый список парка: вынесен из основного тела, иначе SwiftUI не успевает
+/// вывести тип огромного выражения и сборка падает на type-check.
+private struct ServerTreePanel: View {
+ @ObservedObject var model: ServersModel
+ @Binding var expanded: Bool
+ let now: Double
+
+ var body: some View {
+  VStack(alignment: .leading, spacing: 9) {
+   Text("Серверы · \(model.configs.count) / 16").font(.headline)
+   allServers
+   DisclosureGroup("Подключения", isExpanded: $expanded) {
+    ForEach(model.configs) { config in connectionRow(config) }
+   }
+   if model.configs.isEmpty {
+    Text("Добавьте сервер с готовым SSH-доступом.").font(.caption).foregroundStyle(.secondary)
+   }
+  }
+  .padding(12).frame(width: 235, alignment: .topLeading)
+  .background(.quaternary.opacity(0.25), in: RoundedRectangle(cornerRadius: 12))
+ }
+
+ private var allServers: some View {
+  let selected = model.selectedServerID == nil
+  let tint: Color = selected ? .green : .secondary
+  let traits: AccessibilityTraits = selected ? .isSelected : []
+  return Button { model.selectedServerID = nil } label: {
+   Label("Все серверы", systemImage: "square.stack.3d.up")
+    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+  .buttonStyle(.bordered)
+  .tint(tint)
+  .accessibilityAddTraits(traits)
+ }
+
+ private func connectionRow(_ config: ServerConfig) -> some View {
+  let state = model.states[config.id] ?? ServerState()
+  let online = state.current(now: now) != nil
+  let dot: Color = online ? .green : .orange
+  let selected = model.selectedServerID == config.id
+  let tint: Color = selected ? .green : .secondary
+  let traits: AccessibilityTraits = selected ? .isSelected : []
+  let line = addressWithCountry(config.headerAddress + ":" + String(config.port), model.displayGeo(config))
+  return Button { model.selectedServerID = config.id } label: {
+   HStack(spacing: 7) {
+    Circle().fill(dot).frame(width: 8, height: 8)
+    VStack(alignment: .leading, spacing: 2) {
+     Text(config.name).lineLimit(1)
+     Text(line).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+    }
+    Spacer(minLength: 0)
+   }.frame(maxWidth: .infinity, alignment: .leading)
+  }
+  .buttonStyle(.bordered)
+  .tint(tint)
+  .accessibilityAddTraits(traits)
+ }
+}
 
 struct ServerPanel: View {
  @ObservedObject var model: ServersModel
@@ -458,63 +569,7 @@ struct ServerPanel: View {
     if let status = model.exportStatus { Text(status).font(.caption).foregroundStyle(.secondary).textSelection(.enabled) }
     if let alert = model.lastAlert { Text("Последнее оповещение: " + alert).font(.caption).foregroundStyle(.orange).lineLimit(2) }
     TimelineView(.periodic(from: .now, by: 1)) { context in
-     HStack(alignment: .top, spacing: 14) {
-      VStack(alignment: .leading, spacing: 9) {
-       Text("Серверы · \(model.configs.count) / 16").font(.headline)
-       Button {
-        model.selectedServerID = nil
-       } label: {
-        Label("Все серверы", systemImage: "square.stack.3d.up")
-         .frame(maxWidth: .infinity, alignment: .leading)
-       }.buttonStyle(.bordered).tint(model.selectedServerID == nil ? .green : .secondary)
-        .accessibilityAddTraits(model.selectedServerID == nil ? [.isSelected] : [])
-       DisclosureGroup("Подключения", isExpanded: $treeExpanded) {
-        ForEach(model.configs) { config in
-         let state = model.states[config.id] ?? ServerState()
-         Button { model.selectedServerID = config.id } label: {
-          HStack(spacing: 7) {
-           Circle().fill(state.current(now: context.date.timeIntervalSince1970) == nil ? Color.orange : Color.green)
-            .frame(width: 8, height: 8)
-           VStack(alignment: .leading, spacing: 2) {
-            Text(config.name).lineLimit(1)
-            Text(config.headerAddress + ":" + String(config.port)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-           }
-           Spacer(minLength: 0)
-          }.frame(maxWidth: .infinity, alignment: .leading)
-         }.buttonStyle(.bordered).tint(model.selectedServerID == config.id ? .green : .secondary)
-          .accessibilityAddTraits(model.selectedServerID == config.id ? [.isSelected] : [])
-        }
-       }
-       if model.configs.isEmpty { Text("Добавьте сервер с готовым SSH-доступом.").font(.caption).foregroundStyle(.secondary) }
-      }.padding(12).frame(width: 235, alignment: .topLeading)
-       .background(.quaternary.opacity(0.25), in: RoundedRectangle(cornerRadius: 12))
-      VStack(alignment: .leading, spacing: 12) {
-       if let id = model.selectedServerID, let config = model.configs.first(where: { $0.id == id }) {
-        HStack {
-         Text("Выбранное подключение").font(.headline)
-         Spacer()
-         historyPicker
-         Button("Изменить") { model.beginEdit(config) }
-         Button("Удалить из мониторинга", role: .destructive) { model.removing = config }
-        }
-        ServerHostPanel(config: config, state: model.states[config.id] ?? ServerState(), hardware: model.hardwareCache.snapshot(config), hardwareLabel: model.hardwareCache.label(config, now: context.date.timeIntervalSince1970), now: context.date.timeIntervalSince1970, busy: model.inFlight.contains(config.id), interval: model.refreshInterval, range: historyRange, selection: Binding(get: { model.selections[config.id] ?? "" }, set: { model.select($0, for: config.id) }))
-       } else {
-        HStack {
-         Text("Все серверы").font(.title2.bold())
-         Spacer()
-         historyPicker
-         Text("На связи: \(model.configs.filter { model.states[$0.id]?.current(now: context.date.timeIntervalSince1970) != nil }.count) / \(model.configs.count)").font(.caption).foregroundStyle(.secondary)
-        }
-        ForEach(model.configs) { config in
-         ServerFleetRow(config: config, state: model.states[config.id] ?? ServerState(), hardware: model.hardwareCache.snapshot(config), now: context.date.timeIntervalSince1970, range: historyRange) {
-          model.selectedServerID = config.id
-         }
-        }
-        if model.configs.isEmpty { Text("Сохранённых подключений пока нет. Нажмите «Добавить сервер».").foregroundStyle(.secondary) }
-        Text("Показатели каждого сервера отдельно; проценты разных машин не складываются.").font(.caption).foregroundStyle(.secondary)
-       }
-      }.frame(maxWidth: .infinity, alignment: .topLeading)
-     }
+     ServerWorkspace(model: model, treeExpanded: $treeExpanded, historyRange: $historyRange, now: context.date.timeIntervalSince1970)
     }
     Text("CPU: дельта за 1 с по всем ядрам · RAM: MemTotal − MemAvailable · диск: / · трафик одного интерфейса, без суммы мостов. Старше 90 с — Н/Д. Опрос идёт и в фоне: история копится, пока приложение запущено, даже если окно свёрнуто или открыт другой раздел.")
      .font(.caption).foregroundStyle(.secondary)
@@ -529,6 +584,48 @@ struct ServerPanel: View {
    Text("\(config.name) · \(config.target)\nТолько из локального мониторинга. Сервер, службы, SSH-ключи, config и known_hosts не изменяются. Сохранённый пароль только этой записи diakitw будет удалён из Связки ключей. SSH-запрос отменяется.")
   }
  }
+}
+
+/// Правая область: выбранный сервер или весь парк. Отдельный View: внутри
+/// TimelineView иначе не выводится тип всего экрана и сборка падает.
+private struct ServerWorkspace: View {
+ @ObservedObject var model: ServersModel
+ @Binding var treeExpanded: Bool
+ @Binding var historyRange: ServerHistoryRange
+ let now: Double
+
+ var body: some View {
+   HStack(alignment: .top, spacing: 14) {
+    ServerTreePanel(model: model, expanded: $treeExpanded, now: now)
+    VStack(alignment: .leading, spacing: 12) {
+     if let id = model.selectedServerID, let config = model.configs.first(where: { $0.id == id }) {
+      HStack {
+       Text("Выбранное подключение").font(.headline)
+       Spacer()
+       historyPicker
+       Button("Изменить") { model.beginEdit(config) }
+       Button("Удалить из мониторинга", role: .destructive) { model.removing = config }
+      }
+      ServerHostPanel(config: config, state: model.states[config.id] ?? ServerState(), geo: model.displayGeo(config), hardware: model.hardwareCache.snapshot(config), hardwareLabel: model.hardwareCache.label(config, now: now), now: now, busy: model.inFlight.contains(config.id), interval: model.refreshInterval, range: historyRange, selection: Binding(get: { model.selections[config.id] ?? "" }, set: { model.select($0, for: config.id) }))
+     } else {
+      HStack {
+       Text("Все серверы").font(.title2.bold())
+       Spacer()
+       historyPicker
+       Text("На связи: \(model.configs.filter { model.states[$0.id]?.current(now: now) != nil }.count) / \(model.configs.count)").font(.caption).foregroundStyle(.secondary)
+      }
+      ForEach(model.configs) { config in
+       ServerFleetRow(config: config, state: model.states[config.id] ?? ServerState(), geo: model.displayGeo(config), hardware: model.hardwareCache.snapshot(config), now: now, range: historyRange) {
+        model.selectedServerID = config.id
+       }
+      }
+      if model.configs.isEmpty { Text("Сохранённых подключений пока нет. Нажмите «Добавить сервер».").foregroundStyle(.secondary) }
+      Text("Показатели каждого сервера отдельно; проценты разных машин не складываются.").font(.caption).foregroundStyle(.secondary)
+     }
+    }.frame(maxWidth: .infinity, alignment: .topLeading)
+   }
+ }
+
  private var historyPicker: some View {
   HStack(spacing: 4) {
    ForEach(ServerHistoryRange.allCases, id: \.self) { value in
@@ -541,23 +638,28 @@ struct ServerPanel: View {
 private struct ServerFleetRow: View {
  let config: ServerConfig
  let state: ServerState
+ var geo: ServerGeo? = nil
  let hardware: ServerTelemetry?
  let now: Double
  let range: ServerHistoryRange
  let open: () -> Void
  var body: some View {
   let sample = state.current(now: now)
+  let live = sample != nil
+  let statusText = live ? "На связи" : (state.error?.rawValue ?? "Нет свежих данных")
+  let statusColor: Color = live ? .green : .orange
+  let address = addressWithCountry(config.target + ":" + String(config.port), geo)
+  let detail = fleetStatusLine(state: state, now: now)
   Button(action: open) {
    VStack(alignment: .leading, spacing: 8) {
     HStack(spacing: 8) {
      VStack(alignment: .leading, spacing: 3) {
       Text(config.name).font(.headline).lineLimit(1)
-      Text(config.target + ":" + String(config.port)).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1)
-      Text(fleetStatusLine(state: state, now: now))
-       .font(.caption2.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
+      Text(address).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1)
+      Text(detail).font(.caption2.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
      }.frame(maxWidth: .infinity, alignment: .leading)
-     Text(sample == nil ? (state.error?.rawValue ?? "Нет свежих данных") : "На связи")
-      .font(.caption).foregroundStyle(sample == nil ? Color.orange : Color.green).lineLimit(1)
+     Text(statusText)
+      .font(.caption).foregroundStyle(statusColor).lineLimit(1)
      Image(systemName: "chevron.right").foregroundStyle(.secondary)
     }
     GeometryReader { geometry in
@@ -972,6 +1074,8 @@ private struct ServerAddSheet: View {
     }
     TextField("Домен для заголовка (необязательно)", text: $model.draftDomain)
     TextField("IP для заголовка (необязательно)", text: $model.draftIP)
+    TextField("Страна вручную, ISO (необязательно, например DE)", text: $model.draftCountry)
+     .help("Две латинские буквы ISO 3166-1: страна с флагом показывается вместо ответа геосервиса.")
    }
    Text("Linux + python3: CPU, RAM, SWAP, диск / и интерфейсы. bot: vpn-bot, coinlogy-admin, coinlogy-monitor. agent: docker и контейнер emcx-hermes. Другие роли и произвольные команды не поддерживаются.").font(.caption).foregroundStyle(.secondary)
    Text("Нужен доверенный ключ хоста в known_hosts (для нестандартного порта — [хост]:порт). Проверка обязательна: новые ключи автоматически не принимаются. В режиме пароля SSH config, прокси, keyboard-interactive и 2FA не используются. Домен/IP выше — только подписи.").font(.caption).foregroundStyle(.secondary)
@@ -992,6 +1096,7 @@ private struct ServerAddSheet: View {
 private struct ServerHostPanel: View {
  let config: ServerConfig
  let state: ServerState
+ var geo: ServerGeo? = nil
  let hardware: ServerTelemetry?
  let hardwareLabel: String
  let now: Double
@@ -1006,7 +1111,8 @@ private struct ServerHostPanel: View {
    HStack {
     VStack(alignment: .leading, spacing: 4) {
      Text(config.name).font(.title2.bold())
-     Text(config.headerAddress).font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary).textSelection(.enabled)
+     Text(addressWithCountry(config.headerAddress, geo))
+      .font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary).textSelection(.enabled)
      Text(ServerTelemetry.hardwareSummary(hardware)).font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary).textSelection(.enabled)
       .help("vCPU — логические процессоры ОС, не физические ядра. RAM — MemTotal; диск — полный размер файловой системы /. GiB = 2³⁰ байт.")
      Text(hardwareLabel).font(.caption2).foregroundStyle(.secondary).help(hardwareLabel + ". Кэш характеристик: 24 ч; при ошибке повтор через 30 мин. Живые показатели и их знаменатели RAM/диска обновляются каждые \(interval) с.")

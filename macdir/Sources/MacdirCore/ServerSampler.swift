@@ -4,17 +4,20 @@ import Darwin
 public struct ServerConfig: Codable, Identifiable {
  public let id: String; public let name: String; public let target: String; public let identityFile: String?; public let role: String
  public let domain: String?; public let ipAddress: String?
+ /// Страна, заданная вручную (ISO 3166-1 alpha-2): важнее ответа геосервиса.
+ public let country: String?
  public enum Authentication: String, Codable { case key, password }
  public let authentication: Authentication
  public let port: Int
  public let passwordReference: String?
- private enum CodingKeys: String, CodingKey { case id, name, target, identityFile, role, domain, ipAddress, authentication, port, passwordReference }
+ private enum CodingKeys: String, CodingKey { case id, name, target, identityFile, role, domain, ipAddress, country, authentication, port, passwordReference }
  public init(from decoder: Decoder) throws {
   let c = try decoder.container(keyedBy: CodingKeys.self)
   id = try c.decode(String.self, forKey: .id); name = try c.decode(String.self, forKey: .name)
   target = try c.decode(String.self, forKey: .target); role = try c.decode(String.self, forKey: .role)
   identityFile = try c.decodeIfPresent(String.self, forKey: .identityFile)
   domain = try c.decodeIfPresent(String.self, forKey: .domain); ipAddress = try c.decodeIfPresent(String.self, forKey: .ipAddress)
+  country = try c.decodeIfPresent(String.self, forKey: .country)
   authentication = try c.decodeIfPresent(Authentication.self, forKey: .authentication) ?? .key
   port = try c.contains(.port) ? c.decode(Int.self, forKey: .port) : 22
   passwordReference = try c.decodeIfPresent(String.self, forKey: .passwordReference)
@@ -26,7 +29,7 @@ public struct ServerConfig: Codable, Identifiable {
   let parts = [domain, ipAddress].compactMap { $0 }.filter { !$0.isEmpty }
   return parts.isEmpty ? String(target.split(separator: "@").last ?? "") : parts.joined(separator: " · ")
  }
- public init(id: String, name: String, target: String, identityFile: String?, role: String, domain: String? = nil, ipAddress: String? = nil, authentication: Authentication = .key, port: Int = 22, passwordReference: String? = nil) { self.id = id; self.name = name; self.target = target; self.identityFile = identityFile; self.role = role; self.domain = domain; self.ipAddress = ipAddress; self.authentication = authentication; self.port = port; self.passwordReference = passwordReference }
+ public init(id: String, name: String, target: String, identityFile: String?, role: String, domain: String? = nil, ipAddress: String? = nil, country: String? = nil, authentication: Authentication = .key, port: Int = 22, passwordReference: String? = nil) { self.id = id; self.name = name; self.target = target; self.identityFile = identityFile; self.role = role; self.domain = domain; self.ipAddress = ipAddress; self.country = country; self.authentication = authentication; self.port = port; self.passwordReference = passwordReference }
  public static var configURL: URL { FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/macdir/servers.json") }
  public static func load() throws -> [Self] { try decode(Data(contentsOf: configURL)) }
  public static func decode(_ data: Data) throws -> [Self] {

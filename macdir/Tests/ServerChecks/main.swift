@@ -129,4 +129,16 @@ check(cache.label(config, now: 87401).contains("устарели"), "stale cache
 try Data("broken".utf8).write(to: cacheURL)
 cache = ServerHardwareCache(url: cacheURL)
 check(cache.needsRefresh(config, now: 1000) && cache.snapshot(config) == nil, "malformed cache unknown and due")
+// Страна сервера: ответ принимается только для спрошенного адреса, флаг — только из ISO-кода.
+let geoJSON = "{\"ip\":\"88.214.54.180\",\"country\":\"Netherlands\",\"country_code\":\"NL\"}"
+check(ServerGeoRules.decode(Data(geoJSON.utf8), status: 200, address: "88.214.54.180", now: 1_000)?.label == "🇳🇱 Netherlands", "server country and flag")
+check(ServerGeoRules.decode(Data(geoJSON.utf8), status: 200, address: "1.1.1.1", now: 1_000) == nil, "answer for another address is rejected")
+check(ServerGeoRules.decode(Data("{\"ip\":\"88.214.54.180\",\"country\":\"Netherlands\",\"country_code\":\"ZZ\"}".utf8), status: 200, address: "88.214.54.180", now: 1_000)?.flag == nil, "unknown ISO code never becomes a flag")
+check(ServerGeoRules.isLookupAllowed("10.0.0.5") == false && ServerGeoRules.isLookupAllowed("192.168.1.1") == false
+      && ServerGeoRules.isLookupAllowed("fe80::1") == false && ServerGeoRules.isLookupAllowed("88.214.54.180"), "private addresses are never requested")
+check(ServerGeoRules.isFresh(ServerGeo(address: "1.1.1.1", country: "X", countryCode: "DE", checkedAt: 0), now: 86_399)
+      && !ServerGeoRules.isFresh(ServerGeo(address: "1.1.1.1", country: "X", countryCode: "DE", checkedAt: 0), now: 86_401), "country cache lasts a day")
+check(ServerGeo.manual(address: "1.2.3.4", countryCode: "DE")?.label == "🇩🇪 Германия", "manual country is localized and flagged")
+check(ServerGeo.manual(address: "1.2.3.4", countryCode: "de") == nil, "manual country needs an uppercase ISO code")
+check(ServerGeo.manual(address: "1.2.3.4", countryCode: "ZZ") == nil, "unknown ISO code is not accepted manually")
 print("\(count) server checks passed")

@@ -7,9 +7,13 @@ ROOT=Path(__file__).resolve().parents[2]
 
 class AndroidSigningGenerationFeeds(unittest.TestCase):
     def test_old_android_stays_on_v1_feed(self):
+        # С линии 1.1.x Android публикуется только в v2; исполняемого APK для
+        # 0.5.x в v1 больше нет, и это должно оставаться явным.
         feed=json.loads((ROOT/'updates/v1.json').read_text())
         android=[(r['version'],r['build']) for r in feed['releases'] if 'android' in r['assets']]
-        self.assertEqual(android,[('0.5.5',55)])
+        self.assertEqual(android,[])
+        v2=json.loads((ROOT/'updates/v2.json').read_text())
+        self.assertTrue(any('android' in r['assets'] for r in v2['releases']))
 
     def test_new_android_uses_separate_v2_feed(self):
         self.assertTrue((ROOT/'updates/v2.json').is_file(), 'v2 feed must exist')

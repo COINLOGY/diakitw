@@ -51,6 +51,15 @@ with tempfile.TemporaryDirectory(prefix='server-model-', dir=scratch) as directo
     model = model.replace('ServerNotifier.shared.post(alert)', '_ = alert')
     model = drop_method(model, ' func sendTestAlert() {')
     model = drop_method(model, ' func exportHistory(_ range: ServerHistoryRange) {')
+    # Геострана: кэш и сеть — вне фикстуры, иначе тест полез бы в Application Support и в сеть.
+    model = model.replace('private let geoStore = ServerGeoStore()', '')
+    model = model.replace('serverGeo = geoStore.load()', 'serverGeo = [:]')
+    model = model.replace('self.geoStore.save(self.serverGeo)', '_ = self.serverGeo')
+    model = model.replace('geoStore.prune(keeping: Set(value.configs.map { $0.id }))', '0')
+    model = drop_method(model, ' private func refreshGeo() {')
+    model = model.replace('  refreshGeo()', '')
+    assert 'ServerGeoLookup' not in model, 'fixture must never call the geoservice'
+    assert 'ServerGeoStore' not in model, 'fixture must not touch the geo cache'
     assert 'ServerNotifier' not in model, 'fixture must not post real notifications'
     assert 'NSSavePanel' not in model, 'fixture must not open a save panel'
     model = model.replace('ServerPasswordStore.', 'FakeCredentials.')
@@ -156,6 +165,6 @@ final class Fake {
 '''.replace('CONFIG', str(root / 'servers.json')).replace('CACHE', str(root / 'hardware.json'))
 
     (root / 'Checks.swift').write_text(fixture)
-    sources = [project / 'Sources/MacdirCore' / name for name in ['MetricPresentation.swift', 'ServerSampler.swift', 'ServerTelemetry.swift', 'ServerAlerts.swift', 'ServerConfigStore.swift', 'ServerHardwareCache.swift', 'ServerPassword.swift', 'ServerSSHProcess.swift']]
+    sources = [project / 'Sources/MacdirCore' / name for name in ['MetricPresentation.swift', 'ServerSampler.swift', 'ServerTelemetry.swift', 'ServerAlerts.swift', 'ServerConfigStore.swift', 'ServerHardwareCache.swift', 'ServerPassword.swift', 'ServerSSHProcess.swift', 'ServerGeo.swift', 'EgressLocation.swift', 'MacIdentity.swift']]
     subprocess.run(['swiftc', '-j', '2', *map(str, sources), str(root / 'Model.swift'), str(root / 'Checks.swift'), '-o', str(root / 'checks')], check=True)
     subprocess.run([str(root / 'checks')], check=True, timeout=20)
