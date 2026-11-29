@@ -67,7 +67,9 @@ assert 'private func geoAddress(_ config: ServerConfig) -> String' in panel
 assert 'guard config.country == nil, ServerGeoRules.isLookupAllowed(address) else { continue }' in panel, 'приватные адреса не запрашиваются'
 assert 'ServerGeoRules.isFresh(cached, now: now)' in panel, 'кэш не запрашивается повторно'
 assert 'geoStore.prune(keeping: Set(value.configs.map { $0.id }))' in panel
-assert 'geo?.label.map { " " + $0 }' in panel, 'страна выводится после адреса'
+assert 'guard let label = geo?.label else { return base }' in panel, 'страна выводится после адреса'
+assert 'return base + " " + label' in panel
+assert panel.count('addressWithCountry(') == 4, 'функция и три места показа'
 # найденная страна не должна подменяться на догадку при отсутствии данных
 assert '?? "страна неизвестна"' not in panel
 

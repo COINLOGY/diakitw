@@ -458,6 +458,13 @@ private func fleetStatusLine(state: ServerState, now: Double) -> String {
  return parts.joined(separator: " · ")
 }
 
+/// Адрес с портом и страной. Собирается отдельной функцией, иначе SwiftUI
+/// не успевает вывести тип длинного выражения внутри Text.
+private func addressWithCountry(_ base: String, _ geo: ServerGeo?) -> String {
+ guard let label = geo?.label else { return base }
+ return base + " " + label
+}
+
 private func gibText(_ bytes: Double) -> String {
  let gib = bytes / 1_073_741_824
  if gib >= 1 { return String(format: "%.1f ГБ", gib) }
@@ -522,7 +529,8 @@ struct ServerPanel: View {
             .frame(width: 8, height: 8)
            VStack(alignment: .leading, spacing: 2) {
             Text(config.name).lineLimit(1)
-            Text(config.headerAddress + ":" + String(config.port) + (model.displayGeo(config)?.label.map { " " + $0 } ?? "")).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            Text(addressWithCountry(config.headerAddress + ":" + String(config.port), model.displayGeo(config)))
+             .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
            }
            Spacer(minLength: 0)
           }.frame(maxWidth: .infinity, alignment: .leading)
@@ -598,8 +606,8 @@ private struct ServerFleetRow: View {
     HStack(spacing: 8) {
      VStack(alignment: .leading, spacing: 3) {
       Text(config.name).font(.headline).lineLimit(1)
-      Text(config.target + ":" + String(config.port)
-           + (geo?.label.map { " " + $0 } ?? "")).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1)
+      Text(addressWithCountry(config.target + ":" + String(config.port), geo))
+       .font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1)
       Text(fleetStatusLine(state: state, now: now))
        .font(.caption2.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
      }.frame(maxWidth: .infinity, alignment: .leading)
@@ -1056,7 +1064,7 @@ private struct ServerHostPanel: View {
    HStack {
     VStack(alignment: .leading, spacing: 4) {
      Text(config.name).font(.title2.bold())
-     Text(config.headerAddress + (geo?.label.map { " " + $0 } ?? ""))
+     Text(addressWithCountry(config.headerAddress, geo))
       .font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary).textSelection(.enabled)
      Text(ServerTelemetry.hardwareSummary(hardware)).font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary).textSelection(.enabled)
       .help("vCPU — логические процессоры ОС, не физические ядра. RAM — MemTotal; диск — полный размер файловой системы /. GiB = 2³⁰ байт.")
