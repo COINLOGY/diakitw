@@ -84,7 +84,7 @@ adb shell am start -W -n app.diakitw/.MainActivity > "${RUNNER_TEMP:?}/signed-11
 sleep 3
 [ -n "$(adb shell pidof app.diakitw | tr -d '\r')" ] || { echo 'FAIL signed release process exited' >&2; exit 1; }
 package=$(adb shell dumpsys package app.diakitw | tr -d '\r')
-printf '%s\n' "$package" | grep -F 'versionCode=111' >/dev/null
+printf '%s\n' "$package" | grep -F 'versionCode=112' >/dev/null
 printf '%s\n' "$package" | grep -F 'versionName=1.1.2' >/dev/null
 check_offline || { echo 'FAIL network returned during signed launch' >&2; exit 1; }
 # Keep only bounded, non-sensitive evidence; never upload logs with IP fields.

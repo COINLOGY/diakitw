@@ -39,6 +39,8 @@ known = {
     'Country flag must precede its name': 'flag-order',
     'Known IP copy disabled': 'copy-known',
     'Fresh snapshot shown stale': 'fresh-stale',
+    'Wrong release111 package version': 'wrong-package-version',
+    'Native version title not visible': 'version-title-missing',
 }
 code = next((label for message, label in known.items() if message in report), 'not-allowlisted')
 touch = re.search(r'Touch target <48dp: class=([A-Za-z]{1,32}) size=([0-9]{1,4})x([0-9]{1,4}) id=(-?[0-9]{1,10})', report)
