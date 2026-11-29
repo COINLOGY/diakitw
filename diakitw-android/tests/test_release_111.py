@@ -39,7 +39,7 @@ class Release111(unittest.TestCase):
         self.assertLess(runner.index('for variant in portrait landscape large-font'), runner.index('adb shell settings put system font_scale 1.0\ncheck_offline'))
         self.assertIn('signed-111-smoke.txt', workflow)
         for text in ('adb uninstall app.diakitw', 'adb install "$signed"', 'adb shell am start -W -n app.diakitw/.MainActivity',
-                     'adb shell pidof app.diakitw', 'versionCode=111', 'versionName=1.1.2',
+                     'adb shell pidof app.diakitw', 'versionCode=112', 'versionName=1.1.2',
                      'signed-111-smoke.txt', 'PASS native DEBUG probes', 'PASS signed RELEASE smoke'):
             self.assertIn(text, runner)
         self.assertLess(runner.index('mode entry'), runner.index('adb uninstall app.diakitw'))
