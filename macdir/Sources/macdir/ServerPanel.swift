@@ -638,7 +638,7 @@ private struct ServerWorkspace: View {
 private struct ServerFleetRow: View {
  let config: ServerConfig
  let state: ServerState
- let geo: ServerGeo? = nil
+ var geo: ServerGeo? = nil
  let hardware: ServerTelemetry?
  let now: Double
  let range: ServerHistoryRange
@@ -1096,7 +1096,7 @@ private struct ServerAddSheet: View {
 private struct ServerHostPanel: View {
  let config: ServerConfig
  let state: ServerState
- let geo: ServerGeo? = nil
+ var geo: ServerGeo? = nil
  let hardware: ServerTelemetry?
  let hardwareLabel: String
  let now: Double
