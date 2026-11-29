@@ -523,19 +523,22 @@ struct ServerPanel: View {
        DisclosureGroup("Подключения", isExpanded: $treeExpanded) {
         ForEach(model.configs) { config in
          let state = model.states[config.id] ?? ServerState()
+         let online = state.current(now: context.date.timeIntervalSince1970) != nil
+         let dot: Color = online ? Color.green : Color.orange
+         let selected = model.selectedServerID == config.id
+         let tint: Color = selected ? .green : .secondary
+         let line = addressWithCountry(config.headerAddress + ":" + String(config.port), model.displayGeo(config))
          Button { model.selectedServerID = config.id } label: {
           HStack(spacing: 7) {
-           Circle().fill(state.current(now: context.date.timeIntervalSince1970) == nil ? Color.orange : Color.green)
-            .frame(width: 8, height: 8)
+           Circle().fill(dot).frame(width: 8, height: 8)
            VStack(alignment: .leading, spacing: 2) {
             Text(config.name).lineLimit(1)
-            Text(addressWithCountry(config.headerAddress + ":" + String(config.port), model.displayGeo(config)))
-             .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            Text(line).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
            }
            Spacer(minLength: 0)
           }.frame(maxWidth: .infinity, alignment: .leading)
-         }.buttonStyle(.bordered).tint(model.selectedServerID == config.id ? .green : .secondary)
-          .accessibilityAddTraits(model.selectedServerID == config.id ? [.isSelected] : [])
+         }.buttonStyle(.bordered).tint(tint)
+          .accessibilityAddTraits(selected ? [.isSelected] : [])
         }
        }
        if model.configs.isEmpty { Text("Добавьте сервер с готовым SSH-доступом.").font(.caption).foregroundStyle(.secondary) }
@@ -601,18 +604,21 @@ private struct ServerFleetRow: View {
  let open: () -> Void
  var body: some View {
   let sample = state.current(now: now)
+  let live = sample != nil
+  let statusText = live ? "На связи" : (state.error?.rawValue ?? "Нет свежих данных")
+  let statusColor: Color = live ? .green : .orange
+  let address = addressWithCountry(config.target + ":" + String(config.port), geo)
+  let detail = fleetStatusLine(state: state, now: now)
   Button(action: open) {
    VStack(alignment: .leading, spacing: 8) {
     HStack(spacing: 8) {
      VStack(alignment: .leading, spacing: 3) {
       Text(config.name).font(.headline).lineLimit(1)
-      Text(addressWithCountry(config.target + ":" + String(config.port), geo))
-       .font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1)
-      Text(fleetStatusLine(state: state, now: now))
-       .font(.caption2.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
+      Text(address).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1)
+      Text(detail).font(.caption2.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
      }.frame(maxWidth: .infinity, alignment: .leading)
-     Text(sample == nil ? (state.error?.rawValue ?? "Нет свежих данных") : "На связи")
-      .font(.caption).foregroundStyle(sample == nil ? Color.orange : Color.green).lineLimit(1)
+     Text(statusText)
+      .font(.caption).foregroundStyle(statusColor).lineLimit(1)
      Image(systemName: "chevron.right").foregroundStyle(.secondary)
     }
     GeometryReader { geometry in
