@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-VERSION, BUILD = '1.1.2', 111
+VERSION, BUILD = '1.1.2', 112
 BASE = 'https://github.com/COINLOGY/diakitw/releases/download/v1.1.2/'
 # Порядок платформ в manifest.json: две архитектуры Mac, затем Windows, Linux, Android.
 KEYS = {'mac-silicon': 'macos-arm64', 'mac-intel': 'macos-x86_64',
