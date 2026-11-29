@@ -1,17 +1,17 @@
-"""Guard the public 1.0.3 entrypoints and update feeds against drift."""
+"""Guard the public 1.1.1 entrypoints and update feeds against drift."""
 import json
-import re
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-VERSION, BUILD = '1.0.3', 103
-BASE = 'https://github.com/COINLOGY/diakitw/releases/download/v1.0.3/'
+VERSION, BUILD = '1.1.1', 111
+BASE = 'https://github.com/COINLOGY/diakitw/releases/download/v1.1.1/'
+# Порядок платформ в manifest.json: две архитектуры Mac, затем Windows, Linux, Android.
 KEYS = {'mac-silicon': 'macos-arm64', 'mac-intel': 'macos-x86_64',
-        'android': 'android', 'windows': 'windows-x64', 'linux': 'linux-x64'}
+        'windows-x64': 'windows-x64', 'linux-x64': 'linux-x64', 'android': 'android'}
 
 
-class Publication103(unittest.TestCase):
+class Publication111(unittest.TestCase):
     def test_surfaces_and_feeds_match(self):
         manifest = json.loads((ROOT / 'manifest.json').read_text())
         readme = (ROOT / 'README.md').read_text()
@@ -21,18 +21,17 @@ class Publication103(unittest.TestCase):
         self.assertTrue(manifest['published'] and manifest['prerelease'])
         self.assertIn(VERSION, manifest['release'])
         self.assertEqual([p['id'] for p in manifest['platforms']], list(KEYS))
-        self.assertIn('v1.0.3', readme)
-        self.assertIn('v1.0.3', page)
-        self.assertIn('1.0.3', (ROOT / 'release/1.0.3.md').read_text())
-        self.assertEqual((v1['releases'][0]['version'], v1['releases'][0]['build'], v1['releases'][0]['channel']),
-                         (VERSION, BUILD, 'preview'))
-        self.assertEqual((v2['releases'][0]['version'], v2['releases'][0]['build'], v2['releases'][0]['channel']),
-                         (VERSION, BUILD, 'preview'))
+        self.assertIn('v1.1.1', readme)
+        self.assertIn('v1.1.1', page)
+        self.assertIn('1.1.1', (ROOT / 'release/1.1.1.md').read_text())
+        # Прежние выпуски сняты с публикации: в лентах остаётся только текущий.
+        self.assertEqual([r['version'] for r in v1['releases']], [VERSION])
+        self.assertEqual([r['version'] for r in v2['releases']], [VERSION])
+        for feed in (v1, v2):
+            first = feed['releases'][0]
+            self.assertEqual((first['build'], first['channel']), (BUILD, 'preview'))
         self.assertEqual(set(v1['releases'][0]['assets']), set(KEYS.values()) - {'android'})
         self.assertEqual(set(v2['releases'][0]['assets']), {'android'})
-        self.assertEqual([(r['version'], r['build']) for r in v1['releases'] if 'android' in r['assets']], [('0.5.5', 55)])
-        self.assertEqual([r['version'] for r in v1['releases'][1:3]], ['1.0.2', '1.0.1'])
-        self.assertEqual([r['version'] for r in v2['releases'][1:3]], ['1.0.2', '1.0.1'])
         for p in manifest['platforms']:
             pid = p['id']
             self.assertEqual((p['version'], p['displayVersion'], p['build']), (VERSION, VERSION, BUILD))
@@ -43,12 +42,11 @@ class Publication103(unittest.TestCase):
                                 for line in readme.splitlines()), pid)
             feed = v2 if pid == 'android' else v1
             a = feed['releases'][0]['assets'][KEYS[pid]]
-            expected_url = p['url'].replace('-macos-unsigned-', '-macos-')
             self.assertEqual((a['url'], a['size'], a['sha256']),
-                             (expected_url, p['size_bytes'], p['sha256']), pid)
+                             (p['url'], p['size_bytes'], p['sha256']), pid)
         combined = readme.lower() + page.lower() + json.dumps(manifest).lower()
-        self.assertNotIn('1.0.3-ios-', combined)
-        self.assertNotIn('actions/upload-artifact@', (ROOT / '.github/workflows/ios-build.yml').read_text())
+        self.assertNotIn('1.1.1-ios-', combined)
+        self.assertNotIn('actions/upload-artifact@', (ROOT / '.github/workflows/ios-build-111.yml').read_text())
         self.assertIn('Gatekeeper', readme)
         self.assertIn('SmartScreen', readme)
 
