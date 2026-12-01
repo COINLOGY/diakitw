@@ -12,21 +12,20 @@ for (const [platform, id] of Object.entries({'macos-arm64':'mac-silicon','macos-
   const preview = select(feed, platform, 'preview', '0.5.5', 55);
   assert.equal(preview?.version, CV);
   assert.equal(preview?.build, CB);
-  const expectedURL = p.url.replace('-macos-unsigned-', '-macos-');
+  // В релизе лежит ровно тот файл, на который указывает манифест: имя с
+  // «unsigned» — это и есть имя ассета, подписанных DMG у линии нет.
+  const expectedURL = p.url;
   assert.equal(preview?.asset.url, expectedURL);
   assert.equal(preview?.asset.size, p.size_bytes);
   assert.equal(preview?.asset.sha256, p.sha256);
   assert.equal(select(feed, platform, 'preview', '1.0.2', 102)?.version, CV);
   assert.equal(select(feed, platform, 'preview', CV, CB), null);
-  const stable = select(feed, platform, 'stable', '0.5.4', 54);
-  assert.equal(stable?.version, platform.startsWith('macos-') ? '0.5.6' : '0.5.5');
-  if (platform.startsWith('macos-')) {
-    assert.equal(select(feed, platform, 'stable', '0.5.6', 56), null);
-  } else {
-    assert.equal(select(feed, platform, 'stable', '0.5.5', 55), null);
-  }
+  // Канал stable в линии 1.1.x не публикуется: прежние записи 0.5.x сняты,
+  // поэтому stable-клиент не получает предложения.
+  assert.equal(select(feed, platform, 'stable', '0.5.4', 54), null);
+  assert.equal(select(feed, platform, 'stable', CV, CB), null);
 }
 assert.equal(select(feed, 'android', 'preview', '0.5.5', 55), null);
 assert.equal(select(feed, 'android', 'stable', '0.5.5', 55), null);
-assert.equal(select(feed, 'android', 'stable', '0.5.4', 54)?.version, '0.5.5');
+assert.equal(select(feed, 'android', 'stable', '0.5.4', 54), null);
 console.log(`PASS: v1 preview ${CV}/${CB} desktop only; stable and legacy Android remain isolated`);
