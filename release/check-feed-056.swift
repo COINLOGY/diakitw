@@ -18,18 +18,19 @@ import Foundation
    "macos-x86_64": details("mac-intel")
   ]
   for platform in ["macos-arm64", "macos-x86_64"] {
-   let stable = try UpdateContract.select(data, channel: "stable", platform: platform, current: "0.5.5", currentBuild: 55)
-   precondition(stable?.version == "0.5.6" && stable?.build == 56)
-   precondition(stable?.url.lastPathComponent == "diakitw-0.5.6-\(platform).dmg")
+   // Лента линии 1.1.x содержит только текущий предрелиз: записи 0.5.x сняты
+   // вместе с прежними выпусками, поэтому stable-клиент предложения не получает.
+   let stable = try UpdateContract.select(data, channel: "stable", platform: platform, current: "0.5.4", currentBuild: 54)
+   precondition(stable == nil)
    let preview = try UpdateContract.select(data, channel: "preview", platform: platform, current: "0.5.5", currentBuild: 55)
    precondition(preview?.version == cv && preview?.build == cb)
+   // Обновлятор принимает только каноническое имя файла: без «unsigned».
    precondition(preview?.url.lastPathComponent == "diakitw-\(cv)-\(platform).dmg")
    precondition(preview?.size == expected[platform]!.0 && preview?.sha256 == expected[platform]!.1)
-   let currentStable = try UpdateContract.select(data, channel: "stable", platform: platform, current: "0.5.6", currentBuild: 56)
    let oldPreview = try UpdateContract.select(data, channel: "preview", platform: platform, current: "1.0.2", currentBuild: 102)
    let currentPreview = try UpdateContract.select(data, channel: "preview", platform: platform, current: cv, currentBuild: cb)
    precondition(oldPreview?.version == cv)
-   precondition(currentStable == nil && currentPreview == nil)
+   precondition(currentPreview == nil)
   }
   for platform in ["windows-x64", "linux-x64"] {
    let preview = try UpdateContract.select(data, channel: "preview", platform: platform, current: "0.5.5", currentBuild: 55)
@@ -40,9 +41,9 @@ import Foundation
   for platform in ["android", "ios-unsigned"] {
    let preview = try UpdateContract.select(data, channel: "preview", platform: platform, current: "0.5.5", currentBuild: 55)
    precondition(preview == nil)
+   let stable = try UpdateContract.select(data, channel: "stable", platform: platform, current: "0.5.4", currentBuild: 54)
+   precondition(stable == nil)
   }
-  let oldAndroid = try UpdateContract.select(data, channel: "stable", platform: "android", current: "0.5.4", currentBuild: 54)
-  precondition(oldAndroid?.version == "0.5.5")
-  print("PASS: v1 preview \(cv)/\(cb) desktop+macOS, stable 0.5.6, no Android/iOS preview")
+  print("PASS: v1 preview \(cv)/\(cb) canonical names for macOS and desktop, no Android/iOS offer")
  }
 }
