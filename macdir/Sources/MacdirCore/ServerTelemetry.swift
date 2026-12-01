@@ -24,6 +24,11 @@ public enum ServerHistoryRange: Int, CaseIterable, Sendable {
 public struct ServerLoadPoint {
  public let sampledAt: Double
  public let percent: Double?
+ /// Занятая память в процентах от общего объёма того же замера: вторая линия графика.
+ public let memory: Double?
+ public init(sampledAt: Double, percent: Double?, memory: Double? = nil) {
+  self.sampledAt = sampledAt; self.percent = percent; self.memory = memory
+ }
  public func follows(_ previous: Self) -> Bool {
   sampledAt > previous.sampledAt && sampledAt - previous.sampledAt <= 45
  }
@@ -53,6 +58,15 @@ public struct ServerTelemetry: Codable {
   return "vCPU \(cpu) · RAM \(capacity(sample?.memoryTotal)) · Диск / \(capacity(sample?.diskTotal))"
  }
  public var memoryUsed: Double? { Self.used(memoryTotal, memoryAvailable) }
+ /// Занятая память в процентах: вторая линия на графике нагрузки. Считается от
+ /// общего объёма того же замера, поэтому обе линии живут на шкале 0–100 %.
+ public static func memoryPercent(used: Double?, total: Double?) -> Double? {
+  guard let used, let total, used.isFinite, total.isFinite, total > 0, used >= 0 else { return nil }
+  let value = used / total * 100
+  guard value.isFinite else { return nil }
+  return min(100, max(0, value))
+ }
+ public var memoryPercent: Double? { Self.memoryPercent(used: memoryUsed, total: memoryTotal) }
  public var swapUsed: Double? { Self.used(swapTotal, swapFree) }
  public var diskUsed: Double? { Self.used(diskTotal, diskFree) }
  public func isFresh(now: Double = Date().timeIntervalSince1970) -> Bool { guard let sampledAt else { return false }; return now.isFinite && now >= sampledAt && now - sampledAt <= 90 }
@@ -122,8 +136,9 @@ public struct ServerState {
    } else {
     diskHistory.append(nil); uptimeHistory.append(nil)
    }
-   if let sampledAt = sample.sampledAt { loadHistory.append(ServerLoadPoint(sampledAt: sampledAt, percent: sample.cpuPercent)) }
-   else { loadHistory.append(nil) }
+   if let sampledAt = sample.sampledAt {
+    loadHistory.append(ServerLoadPoint(sampledAt: sampledAt, percent: sample.cpuPercent, memory: sample.memoryPercent))
+   } else { loadHistory.append(nil) }
    if let name = sample.preferredInterface, let sampledAt = sample.sampledAt,
       let net = sample.network.first(where: { $0.name == name }) {
     trafficHistory.append(ServerTrafficPoint(interface: name, sampledAt: sampledAt, received: net.rx, sent: net.tx))
@@ -249,7 +264,13 @@ public struct ServerState {
  public func current(now: Double = Date().timeIntervalSince1970) -> ServerTelemetry? { guard error == nil, let lastSuccess, lastSuccess.isFresh(now: now) else { return nil }; return lastSuccess }
  // MARK: — История на диск
  /// Компактный снимок истории для файла: точка = [время, значение].
- public struct SavedLoad: Codable { public let t: Double; public let v: Double? }
+ public struct SavedLoad: Codable {
+  public let t: Double
+  public let v: Double?
+  /// Занятая память, %: появилась позже, файлы прежних версий читаются без неё.
+  public let m: Double?
+  public init(t: Double, v: Double?, m: Double? = nil) { self.t = t; self.v = v; self.m = m }
+ }
  public struct SavedTraffic: Codable { public let t: Double; public let rx: Double?; public let tx: Double? }
  public struct SavedDisk: Codable { public let t: Double; public let u: Double?; public let total: Double? }
  public struct Snapshot: Codable {
@@ -269,7 +290,7 @@ public struct ServerState {
   let floor = now - ServerState.historyWindow
   let load = loadHistory.compactMap { point -> SavedLoad? in
    guard let point, point.sampledAt.isFinite, point.sampledAt >= floor, point.sampledAt <= now + 60 else { return nil }
-   return SavedLoad(t: point.sampledAt, v: point.percent)
+   return SavedLoad(t: point.sampledAt, v: point.percent, m: point.memory)
   }
   var traffic: [String: [SavedTraffic]] = [:]
   for (name, points) in trafficByInterface {
@@ -292,7 +313,11 @@ public struct ServerState {
    .filter { $0.t.isFinite && $0.t >= floor && $0.t <= now + 60 }
    .sorted { $0.t < $1.t }
    .suffix(ServerState.historyLimit)
-   .map { ServerLoadPoint(sampledAt: $0.t, percent: $0.v.flatMap { $0.isFinite && (0...100).contains($0) ? $0 : nil }) }
+   .map { point in
+    ServerLoadPoint(sampledAt: point.t,
+                    percent: point.v.flatMap { $0.isFinite && (0...100).contains($0) ? $0 : nil },
+                    memory: point.m.flatMap { $0.isFinite && (0...100).contains($0) ? $0 : nil })
+   }
   if !restoredLoad.isEmpty { loadHistory = Array(restoredLoad) }
   var restoredTraffic: [String: [ServerTrafficPoint?]] = [:]
   for (name, points) in snapshot.traffic {
