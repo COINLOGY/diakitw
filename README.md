@@ -4,8 +4,8 @@
 
 ## Сборки / Downloads
 
-- [diakitw-1.1.3-macos-unsigned-arm64.dmg](https://github.com/COINLOGY/diakitw/releases/download/v1.1.3/diakitw-1.1.3-macos-unsigned-arm64.dmg) — 2070734 байт; SHA-256 `ea64e80d9d11065761ad6954210ac4c57e09e00b2cfece0cf0a65483f7e65e60`
-- [diakitw-1.1.3-macos-unsigned-x86_64.dmg](https://github.com/COINLOGY/diakitw/releases/download/v1.1.3/diakitw-1.1.3-macos-unsigned-x86_64.dmg) — 2221420 байт; SHA-256 `81c1fa9bf979a27b43d5744bb85a1bfaaeb1aa7b903d48d83cc7507e69745b65`
+- [diakitw-1.1.3-macos-arm64.dmg](https://github.com/COINLOGY/diakitw/releases/download/v1.1.3/diakitw-1.1.3-macos-arm64.dmg) — 2070734 байт; SHA-256 `ea64e80d9d11065761ad6954210ac4c57e09e00b2cfece0cf0a65483f7e65e60`
+- [diakitw-1.1.3-macos-x86_64.dmg](https://github.com/COINLOGY/diakitw/releases/download/v1.1.3/diakitw-1.1.3-macos-x86_64.dmg) — 2221420 байт; SHA-256 `81c1fa9bf979a27b43d5744bb85a1bfaaeb1aa7b903d48d83cc7507e69745b65`
 - [diakitw-android-1.1.3.apk](https://github.com/COINLOGY/diakitw/releases/download/v1.1.3/diakitw-android-1.1.3.apk) — 135951 байт; SHA-256 `f8c3cea437e80f4cd731425dd7514bb021676c266f4829bb27726d95b791bbd7`
 - [diakitw-1.1.3-windows-x64.zip](https://github.com/COINLOGY/diakitw/releases/download/v1.1.3/diakitw-1.1.3-windows-x64.zip) — 158460387 байт; SHA-256 `bbe81f75447b295e8bce868730bcc55b59cc0c5a5c6d79c6933968a725f12c13`
 - [diakitw-1.1.3-linux-x64.tar.gz](https://github.com/COINLOGY/diakitw/releases/download/v1.1.3/diakitw-1.1.3-linux-x64.tar.gz) — 124397702 байт; SHA-256 `91da10a789d8194eaf7c7a7573bc785aa92c50689b65f90eca33d4b36126a815`
@@ -37,4 +37,4 @@
 
 Проверка версии и скачивание не равны автоматической установке: desktop/macOS устанавливаются вручную, Android передаёт проверенный APK системному установщику. Реальные циклы обновления на физических устройствах не подтверждены.
 
-Исходный commit выпуска: `ad570c6bed066f458217455a695bb55b7b43fdd6`. [Все выпуски](https://github.com/COINLOGY/diakitw/releases).
+Исходный commit выпуска: `11ba107c85314cdb23d0172afb6c688f0c6db9ba`. [Все выпуски](https://github.com/COINLOGY/diakitw/releases).

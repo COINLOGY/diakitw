@@ -29,11 +29,15 @@ assert set(preview1[0]['assets']) == set(mapping) and set(preview2[0]['assets'])
 for platform, pid in mapping.items():
     p = by_id[pid]
     a = preview1[0]['assets'][platform]
-    expected_url = p['url'].replace('-macos-unsigned-', '-macos-')
+    # Лента должна указывать на тот же файл, что и манифест: подписанных DMG
+    # в релизе нет, есть только файлы с «unsigned» в имени.
+    expected_url = p['url']
     assert (a['url'], a['size'], a['sha256']) == (expected_url, p['size_bytes'], p['sha256']), platform
 p = by_id['android']
 a = preview2[0]['assets']['android']
 assert (a['url'], a['size'], a['sha256']) == (p['url'], p['size_bytes'], p['sha256'])
-assert [(r['version'], r['build']) for r in v1['releases'] if 'android' in r['assets']] == [('0.5.5', 55)]
+# Ленты линии 1.1.x содержат только текущий выпуск, прежние записи сняты
+# вместе с выпусками; Android в v1 не попадает никогда.
+assert not [r for r in v1['releases'] if 'android' in r['assets']]
 assert 'm.release' in (ROOT / 'site.js').read_text(encoding='utf-8')
 print(f'PASS: {CV}/{CB} source surfaces and feeds are consistent; no iOS asset in v1')
