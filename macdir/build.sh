@@ -9,7 +9,7 @@ export TMPDIR="$(cd "$TMPDIR" && pwd -P)"
 export DEVELOPER_DIR="${DEVELOPER_DIR:-$(xcode-select -p)}"
 export MACOSX_DEPLOYMENT_TARGET=14.0
 # Refuse prior outputs before compiling or writing any release artifacts.
-OUTPUT="${MACDIR_OUTPUT:-dist/diakitw-1.1.2-arm64}"
+OUTPUT="${MACDIR_OUTPUT:-dist/diakitw-1.1.3-arm64}"
 if [[ -e "$OUTPUT" || -L "$OUTPUT" ]]; then
   printf '%s\n' "Refusing existing output: $OUTPUT" >&2
   exit 1
@@ -34,11 +34,11 @@ python3 Tests/test_compact_111.py
 python3 Tests/test_approved_square_111.py
 python3 Tests/test_macos_adhoc_route_111.py
 python3 Tests/check_update_prompt.py
-mkdir -p evidence/diakitw-1.1.2
-swiftc -j 2 -parse-as-library Sources/macdir/UpdateOfferPromptPolicy.swift Tests/update_prompt_checks.swift -o evidence/diakitw-1.1.2/update-prompt-checks
-evidence/diakitw-1.1.2/update-prompt-checks
-swiftc -j 2 -parse-as-library Sources/MacdirCore/UpdateChecker.swift Tests/update_checks.swift -o evidence/diakitw-1.1.2/update-checks
-evidence/diakitw-1.1.2/update-checks
+mkdir -p evidence/diakitw-1.1.3
+swiftc -j 2 -parse-as-library Sources/macdir/UpdateOfferPromptPolicy.swift Tests/update_prompt_checks.swift -o evidence/diakitw-1.1.3/update-prompt-checks
+evidence/diakitw-1.1.3/update-prompt-checks
+swiftc -j 2 -parse-as-library Sources/MacdirCore/UpdateChecker.swift Tests/update_checks.swift -o evidence/diakitw-1.1.3/update-checks
+evidence/diakitw-1.1.3/update-checks
 python3 Tests/check_expressive_v4.py
 python3 Tests/check_menu_spaces.py
 python3 Tests/check_rebrand.py
@@ -52,8 +52,8 @@ python3 Tests/check_release_artifacts.py
 # Предупреждение SwiftPM об устаревании флага безвредно — убрать его можно
 # только вместе с переписыванием всех -I путей.
 swift build --jobs 2 --build-system native -c release --triple arm64-apple-macosx14.0 --sdk "$(xcrun --sdk macosx --show-sdk-path)" -Xswiftc -file-prefix-map -Xswiftc "$PWD=/diakitw-src" -Xswiftc -debug-prefix-map -Xswiftc "$PWD=/diakitw-src"
- swiftc -j 2 -parse-as-library Tests/battery_cycles_checks.swift -I .build/release/Modules .build/release/MacdirCore.build/*.o -o evidence/diakitw-1.1.2/battery-cycles-checks
- evidence/diakitw-1.1.2/battery-cycles-checks
+ swiftc -j 2 -parse-as-library Tests/battery_cycles_checks.swift -I .build/release/Modules .build/release/MacdirCore.build/*.o -o evidence/diakitw-1.1.3/battery-cycles-checks
+ evidence/diakitw-1.1.3/battery-cycles-checks
 .build/release/CoreChecks
 .build/release/CacheChecks
 .build/release/ServerChecks
@@ -63,9 +63,9 @@ swift build --jobs 2 --build-system native -c release --triple arm64-apple-macos
 python3 Tests/check_diagnostics_ui.py
 python3 Tests/check_diagnostic_presentation.py
 python3 Tests/check_diagnostic_allocation.py
-mkdir -p evidence/diakitw-1.1.2
-swiftc -j 2 -parse-as-library Sources/macdir/DiagnosticControls.swift Tests/render_diagnostics.swift -I .build/release/Modules .build/release/MacdirCore.build/*.o -o evidence/diakitw-1.1.2/render-diagnostics
-evidence/diakitw-1.1.2/render-diagnostics
+mkdir -p evidence/diakitw-1.1.3
+swiftc -j 2 -parse-as-library Sources/macdir/DiagnosticControls.swift Tests/render_diagnostics.swift -I .build/release/Modules .build/release/MacdirCore.build/*.o -o evidence/diakitw-1.1.3/render-diagnostics
+evidence/diakitw-1.1.3/render-diagnostics
 python3 Tests/run_server_auth_checks.py "${TMPDIR:?Set an owned scratch directory}"
 python3 Tests/check_server_metric_integration.py
 python3 Tests/run_server_management_checks.py "${TMPDIR:?Set an owned scratch directory}"
@@ -79,40 +79,40 @@ python3 Tests/check_server_geo.py
 python3 Tests/test_fleet_compact_111.py
 python3 Tests/test_native_zoom_111.py
 python3 Tests/test_ui_revision_r2.py
-swiftc -j 2 -parse-as-library Tests/fleet_traffic_checks.swift -I .build/release/Modules .build/release/MacdirCore.build/*.o -o evidence/diakitw-1.1.2/fleet-traffic-checks
-evidence/diakitw-1.1.2/fleet-traffic-checks
+swiftc -j 2 -parse-as-library Tests/fleet_traffic_checks.swift -I .build/release/Modules .build/release/MacdirCore.build/*.o -o evidence/diakitw-1.1.3/fleet-traffic-checks
+evidence/diakitw-1.1.3/fleet-traffic-checks
 python3 Tests/check_mac_identity.py
 python3 Tests/check_geo_wiring.py
 python3 Tests/check_geo_transport.py
-swiftc -j 2 -parse-as-library Sources/MacdirCore/MacIdentity.swift Sources/MacdirCore/EgressLocation.swift Tests/geo_checks.swift -o evidence/diakitw-1.1.2/geo-checks
-evidence/diakitw-1.1.2/geo-checks
+swiftc -j 2 -parse-as-library Sources/MacdirCore/MacIdentity.swift Sources/MacdirCore/EgressLocation.swift Tests/geo_checks.swift -o evidence/diakitw-1.1.3/geo-checks
+evidence/diakitw-1.1.3/geo-checks
 python3 Tests/test_country_flag_status.py
-swiftc -j 2 -parse-as-library Sources/macdir/StatusTypography.swift Tests/status_country_flag_checks.swift -o evidence/diakitw-1.1.2/status-country-flag-checks
-evidence/diakitw-1.1.2/status-country-flag-checks
-swiftc -j 2 -parse-as-library Sources/macdir/DesktopActions.swift Tests/desktop_actions_checks.swift -o evidence/diakitw-1.1.2/desktop-actions-checks
-evidence/diakitw-1.1.2/desktop-actions-checks
-swiftc -j 2 -parse-as-library Sources/MacdirCore/IdentityRefreshPolicy.swift Tests/identity_refresh_checks.swift -o evidence/diakitw-1.1.2/identity-refresh-checks
-evidence/diakitw-1.1.2/identity-refresh-checks
+swiftc -j 2 -parse-as-library Sources/macdir/StatusTypography.swift Tests/status_country_flag_checks.swift -o evidence/diakitw-1.1.3/status-country-flag-checks
+evidence/diakitw-1.1.3/status-country-flag-checks
+swiftc -j 2 -parse-as-library Sources/macdir/DesktopActions.swift Tests/desktop_actions_checks.swift -o evidence/diakitw-1.1.3/desktop-actions-checks
+evidence/diakitw-1.1.3/desktop-actions-checks
+swiftc -j 2 -parse-as-library Sources/MacdirCore/IdentityRefreshPolicy.swift Tests/identity_refresh_checks.swift -o evidence/diakitw-1.1.3/identity-refresh-checks
+evidence/diakitw-1.1.3/identity-refresh-checks
 python3 Tests/check_cache_ui.py
 python3 Tests/check_startup.py
 python3 Tests/check_gauges.py
 python3 Tests/check_instrument_style.py
-swiftc -j 2 -parse-as-library Sources/MacdirCore/GaugeScale.swift Tests/gauge_geometry_checks.swift -o evidence/diakitw-1.1.2/geometry-checks
-evidence/diakitw-1.1.2/geometry-checks
-swiftc -j 2 -parse-as-library Sources/MacdirCore/GaugeScale.swift Tests/needle_geometry_checks.swift -o evidence/diakitw-1.1.2/needle-checks
-evidence/diakitw-1.1.2/needle-checks
-swiftc -j 2 -parse-as-library Sources/macdir/NeedleGauge.swift Sources/macdir/NetworkRateValue.swift Tests/render_gauge_geometry.swift -I .build/release/Modules .build/release/MacdirCore.build/*.o -o evidence/diakitw-1.1.2/gauge-checks
-evidence/diakitw-1.1.2/gauge-checks evidence/diakitw-1.1.2/gauge-green
-swiftc -j 2 -parse-as-library Sources/MacdirCore/GaugeScale.swift Tests/speed_scale_checks.swift -o evidence/diakitw-1.1.2/speed-checks
-evidence/diakitw-1.1.2/speed-checks
+swiftc -j 2 -parse-as-library Sources/MacdirCore/GaugeScale.swift Tests/gauge_geometry_checks.swift -o evidence/diakitw-1.1.3/geometry-checks
+evidence/diakitw-1.1.3/geometry-checks
+swiftc -j 2 -parse-as-library Sources/MacdirCore/GaugeScale.swift Tests/needle_geometry_checks.swift -o evidence/diakitw-1.1.3/needle-checks
+evidence/diakitw-1.1.3/needle-checks
+swiftc -j 2 -parse-as-library Sources/macdir/NeedleGauge.swift Sources/macdir/NetworkRateValue.swift Tests/render_gauge_geometry.swift -I .build/release/Modules .build/release/MacdirCore.build/*.o -o evidence/diakitw-1.1.3/gauge-checks
+evidence/diakitw-1.1.3/gauge-checks evidence/diakitw-1.1.3/gauge-green
+swiftc -j 2 -parse-as-library Sources/MacdirCore/GaugeScale.swift Tests/speed_scale_checks.swift -o evidence/diakitw-1.1.3/speed-checks
+evidence/diakitw-1.1.3/speed-checks
 python3 Tests/check_swap_ui.py
 python3 Tests/check_network_colors.py
 python3 Tests/check_hud.py
 python3 Tests/check_status_legibility.py
-python3 Tests/check_layout.py 1.1.2
-mkdir -p evidence/diakitw-1.1.2/status
-swiftc -j 2 Sources/macdir/StatusTypography.swift Tests/render_status.swift -o evidence/diakitw-1.1.2/status/render-status
-evidence/diakitw-1.1.2/status/render-status evidence/diakitw-1.1.2/status
+python3 Tests/check_layout.py 1.1.3
+mkdir -p evidence/diakitw-1.1.3/status
+swiftc -j 2 Sources/macdir/StatusTypography.swift Tests/render_status.swift -o evidence/diakitw-1.1.3/status/render-status
+evidence/diakitw-1.1.3/status/render-status evidence/diakitw-1.1.3/status
 # Versioned output: never replace the user's installed app or previous distributions.
 APP="$OUTPUT/diakitw.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"

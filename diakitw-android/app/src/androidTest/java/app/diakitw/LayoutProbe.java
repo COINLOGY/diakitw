@@ -159,9 +159,9 @@ public final class LayoutProbe extends Instrumentation {
   Thread.sleep("arrow".equals(mode)?300:3500);waitForIdleSync();
   if("release104".equals(mode)||"release111".equals(mode)){
     if("release111".equals(mode))ui(()->{
-     check(BuildConfig.VERSION_NAME.equals("1.1.2")&&BuildConfig.VERSION_CODE==112,"Wrong release111 package version");
+     check(BuildConfig.VERSION_NAME.equals("1.1.3")&&BuildConfig.VERSION_CODE==113,"Wrong release111 package version");
      a.updatesMenu();
-     check(visibleText(a.updateDialog.getWindow().getDecorView(),"Обновления · 1.1.2 (112)"),"Native version title not visible");
+     check(visibleText(a.updateDialog.getWindow().getDecorView(),"Обновления · 1.1.3 (113)"),"Native version title not visible");
      a.updateDialog.dismiss();
     });
    if(requestedOrientation!=null)check(a.getResources().getConfiguration().orientation==Integer.parseInt(requestedOrientation),"release104 orientation mismatch");
@@ -176,7 +176,7 @@ public final class LayoutProbe extends Instrumentation {
    ui(()->{Rect visible=new Rect();check(a.persistentMap.getGlobalVisibleRect(visible)&&visible.height()>=a.persistentMap.getHeight()*(a.landscape?.5:.75),"Map hidden below initial viewport visible="+visible.height()+" total="+a.persistentMap.getHeight());
     check(a.cpu.getParent()==a.ram.getParent()&&a.ram.getParent()==a.disk.getParent(),"Resource gauges missing");
     check(a.networkSection!=null&&a.storageSection!=null&&a.receive!=a.send,"Separate monitoring dials missing");
-    check(a.receive.face.getWidth()>=a.dp(112)&&a.send.face.getWidth()>=a.dp(112),"Network gauges not readable");
+    check(a.receive.face.getWidth()>=a.dp(113)&&a.send.face.getWidth()>=a.dp(113),"Network gauges not readable");
     check(a.receive.value.getText().toString().contains("Мбит/с ↓")&&a.send.value.getText().toString().contains("Мбит/с ↑"),"Directions missing");
     check(a.storageDetail.getText().toString().contains("доступно")&&a.storageDetail.getText().toString().contains("GiB"),"Real disk capacity unavailable");
     check(a.folderResult.getText().toString().contains("выберите"),"Folder map pretends access without grant");

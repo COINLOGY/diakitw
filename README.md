@@ -1,17 +1,17 @@
-# diakitw 1.1.2 (build 112) — предварительный релиз
+# diakitw 1.1.3 (build 113) — предварительный релиз
 
-[Скачать v1.1.2](https://github.com/COINLOGY/diakitw/releases/tag/v1.1.2) · [Сайт / Website](https://coinlogy.github.io/diakitw/) · [Примечания](release/1.1.2.md) · [MIT](LICENSE) · [Build](BUILDING.md)
+[Скачать v1.1.3](https://github.com/COINLOGY/diakitw/releases/tag/v1.1.3) · [Сайт / Website](https://coinlogy.github.io/diakitw/) · [Примечания](release/1.1.3.md) · [MIT](LICENSE) · [Build](BUILDING.md)
 
 ## Сборки / Downloads
 
-- [diakitw-1.1.2-macos-unsigned-arm64.dmg](https://github.com/COINLOGY/diakitw/releases/download/v1.1.2/diakitw-1.1.2-macos-unsigned-arm64.dmg) — 2069754 байт; SHA-256 `853a0f16ef311747e1d5d8a108239353e1ad37ba65978e45443c103bf639a6a2`
-- [diakitw-1.1.2-macos-unsigned-x86_64.dmg](https://github.com/COINLOGY/diakitw/releases/download/v1.1.2/diakitw-1.1.2-macos-unsigned-x86_64.dmg) — 2219086 байт; SHA-256 `e728ecf9112433fb89268d7f9cec298ad0aecf3448df1b3d67a5039bbd0d2d5c`
-- [diakitw-android-1.1.2.apk](https://github.com/COINLOGY/diakitw/releases/download/v1.1.2/diakitw-android-1.1.2.apk) — 135951 байт; SHA-256 `d6aed4c71ee08d390805856d6fe94838000d3d63262c968ee1d41bf51923ce61`
-- [diakitw-1.1.2-windows-x64.zip](https://github.com/COINLOGY/diakitw/releases/download/v1.1.2/diakitw-1.1.2-windows-x64.zip) — 158460401 байт; SHA-256 `d86e6f27c05774c9f5436c47867ad0133b2c15e99dc464c73f8222ad1c9bad62`
-- [diakitw-1.1.2-linux-x64.tar.gz](https://github.com/COINLOGY/diakitw/releases/download/v1.1.2/diakitw-1.1.2-linux-x64.tar.gz) — 124397809 байт; SHA-256 `e6863995e33b77a5611f3712437cb2b74e9d22f111603d21071c99d0f51153e2`
-- [diakitw-1.1.2-linux-x64.AppImage](https://github.com/COINLOGY/diakitw/releases/download/v1.1.2/diakitw-1.1.2-linux-x64.AppImage) — 116505080 байт; SHA-256 `df64059c65aff008cbaf198993256ce576cd5c8c4fd66cda0cfbd61f80165d0f` — один файл, запуск двойным кликом после `chmod +x`
+- [diakitw-1.1.3-macos-unsigned-arm64.dmg](https://github.com/COINLOGY/diakitw/releases/download/v1.1.3/diakitw-1.1.3-macos-unsigned-arm64.dmg) — 2069754 байт; SHA-256 `853a0f16ef311747e1d5d8a108239353e1ad37ba65978e45443c103bf639a6a2`
+- [diakitw-1.1.3-macos-unsigned-x86_64.dmg](https://github.com/COINLOGY/diakitw/releases/download/v1.1.3/diakitw-1.1.3-macos-unsigned-x86_64.dmg) — 2219086 байт; SHA-256 `e728ecf9112433fb89268d7f9cec298ad0aecf3448df1b3d67a5039bbd0d2d5c`
+- [diakitw-android-1.1.3.apk](https://github.com/COINLOGY/diakitw/releases/download/v1.1.3/diakitw-android-1.1.3.apk) — 135951 байт; SHA-256 `d6aed4c71ee08d390805856d6fe94838000d3d63262c968ee1d41bf51923ce61`
+- [diakitw-1.1.3-windows-x64.zip](https://github.com/COINLOGY/diakitw/releases/download/v1.1.3/diakitw-1.1.3-windows-x64.zip) — 158460401 байт; SHA-256 `d86e6f27c05774c9f5436c47867ad0133b2c15e99dc464c73f8222ad1c9bad62`
+- [diakitw-1.1.3-linux-x64.tar.gz](https://github.com/COINLOGY/diakitw/releases/download/v1.1.3/diakitw-1.1.3-linux-x64.tar.gz) — 124397809 байт; SHA-256 `e6863995e33b77a5611f3712437cb2b74e9d22f111603d21071c99d0f51153e2`
+- [diakitw-1.1.3-linux-x64.AppImage](https://github.com/COINLOGY/diakitw/releases/download/v1.1.3/diakitw-1.1.3-linux-x64.AppImage) — 116505080 байт; SHA-256 `df64059c65aff008cbaf198993256ce576cd5c8c4fd66cda0cfbd61f80165d0f` — один файл, запуск двойным кликом после `chmod +x`
 
-[SHA256SUMS-1.1.2.txt](https://github.com/COINLOGY/diakitw/releases/download/v1.1.2/SHA256SUMS-1.1.2.txt) — сверьте скачанные байты.
+[SHA256SUMS-1.1.3.txt](https://github.com/COINLOGY/diakitw/releases/download/v1.1.3/SHA256SUMS-1.1.3.txt) — сверьте скачанные байты.
 
 ## Что нового
 
@@ -19,7 +19,7 @@
 в строке парка и в шапке выбранного сервера. Приватные адреса не запрашиваются,
 флаг берётся только из проверенного ISO-кода того же ответа, кэш 24 часа,
 а поле «Страна вручную, ISO» в форме подключения перекрывает геосервис.
-Подробности — в [примечаниях к выпуску](release/1.1.2.md).
+Подробности — в [примечаниях к выпуску](release/1.1.3.md).
 
 ## Подпись и установка
 
@@ -31,7 +31,7 @@
 
 **Linux:** portable tar.gz; нужны графическая сессия и GTK/NSS/ALSA; исполняемый бит сохранён.
 
-**iOS 1.1.2 только компилируется и тестируется: установочного файла в выпуске нет.**
+**iOS 1.1.3 только компилируется и тестируется: установочного файла в выпуске нет.**
 
 Проверка версии и скачивание не равны автоматической установке: desktop/macOS устанавливаются вручную, Android передаёт проверенный APK системному установщику. Реальные циклы обновления на физических устройствах не подтверждены.
 

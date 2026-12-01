@@ -11,10 +11,10 @@ from contextlib import contextmanager
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-VERSION = '1.1.2'
-BUILD = '112'
+VERSION = '1.1.3'
+BUILD = '113'
 NAME = 'diakitw'
-README = 'README-diakitw-1.1.2-RU.txt'
+README = 'README-diakitw-1.1.3-RU.txt'
 
 
 def artifact_paths(root, arch, mode="signed"):

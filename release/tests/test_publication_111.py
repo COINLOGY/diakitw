@@ -1,11 +1,11 @@
-"""Guard the public 1.1.2 entrypoints and update feeds against drift."""
+"""Guard the public 1.1.3 entrypoints and update feeds against drift."""
 import json
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-VERSION, BUILD = '1.1.2', 112
-BASE = 'https://github.com/COINLOGY/diakitw/releases/download/v1.1.2/'
+VERSION, BUILD = '1.1.3', 113
+BASE = 'https://github.com/COINLOGY/diakitw/releases/download/v1.1.3/'
 # Порядок платформ в manifest.json: две архитектуры Mac, затем Windows, Linux, Android.
 KEYS = {'mac-silicon': 'macos-arm64', 'mac-intel': 'macos-x86_64',
         'android': 'android', 'windows': 'windows-x64', 'linux': 'linux-x64'}
@@ -21,9 +21,9 @@ class Publication111(unittest.TestCase):
         self.assertTrue(manifest['published'] and manifest['prerelease'])
         self.assertIn(VERSION, manifest['release'])
         self.assertEqual([p['id'] for p in manifest['platforms']], list(KEYS))
-        self.assertIn('v1.1.2', readme)
-        self.assertIn('v1.1.2', page)
-        self.assertIn('1.1.2', (ROOT / 'release/1.1.2.md').read_text())
+        self.assertIn('v1.1.3', readme)
+        self.assertIn('v1.1.3', page)
+        self.assertIn('1.1.3', (ROOT / 'release/1.1.3.md').read_text())
         # Прежние выпуски сняты с публикации: в лентах остаётся только текущий.
         self.assertEqual([r['version'] for r in v1['releases']], [VERSION])
         self.assertEqual([r['version'] for r in v2['releases']], [VERSION])
@@ -45,7 +45,7 @@ class Publication111(unittest.TestCase):
             self.assertEqual((a['url'], a['size'], a['sha256']),
                              (p['url'], p['size_bytes'], p['sha256']), pid)
         combined = readme.lower() + page.lower() + json.dumps(manifest).lower()
-        self.assertNotIn('1.1.2-ios-', combined)
+        self.assertNotIn('1.1.3-ios-', combined)
         self.assertNotIn('actions/upload-artifact@', (ROOT / '.github/workflows/ios-build-111.yml').read_text())
         self.assertIn('Gatekeeper', readme)
         self.assertIn('SmartScreen', readme)
