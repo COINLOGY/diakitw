@@ -43,6 +43,13 @@ assert telem.index('cpuHistory = loadHistory.map { $0?.percent }') > telem.index
 assert 'ServerHistoryStore.remove(config.id)' in s, 'removing a server must drop its history file'
 assert 'ServerHistoryStore.prune(keeping: Set(configs.map { $0.id }))' in s, 'stale history files must be swept at startup'
 # Оси графиков: CPU — фиксированные 0–100 %, сеть — максимум отображаемого периода.
+# Память — вторая линия того же графика: процент занятого от объёма того же замера.
+assert 'let memory = MetricPresentation.percent(sample?.memoryPercent)' in s, 'live memory value in the chart header'
+assert 'value: { $0.memory }' in s, 'memory series must be drawn from the same points'
+assert 'InstrumentTheme.amber' in s, 'memory needs its own accent, not the CPU colour'
+assert 'public static func memoryPercent(used: Double?, total: Double?) -> Double?' in telem
+assert 'm: point.memory' in telem and 'memory: point.m.flatMap' in telem, 'memory must survive a restart'
+assert 'func chartSeriesSegments<T>(' in s and 'StrokeStyle(lineWidth: 1, dash: [3, 3])' in s, 'gap is a dashed bridge, not a drop'
 assert 'chartAxisLabels(top: "100%", middle: "50%", bottom: "0%"' in s, 'CPU axis must show 0..100 %'
 assert 'chartAxisLabels(top: axisRate(scale), middle: axisRate(scale / 2), bottom: "0"' in s, 'network axis must use the period maximum'
 assert 'private func axisRate(' in s and 'private func chartAxisLabels(' in s

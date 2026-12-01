@@ -76,7 +76,7 @@ check_offline || { echo 'FAIL network returned during entry probe' >&2; exit 1; 
 # Debug and release have different signatures, so replace rather than update.
 adb shell am force-stop app.diakitw || :
 adb uninstall app.diakitw >/dev/null
-signed=release-candidate/diakitw-android-1.1.2.apk
+signed=release-candidate/diakitw-android-1.1.3.apk
 [ -s "$signed" ] || { echo 'FAIL signed candidate missing' >&2; exit 1; }
 check_offline || { echo 'FAIL network returned before signed launch' >&2; exit 1; }
 adb install "$signed" >/dev/null
@@ -84,9 +84,9 @@ adb shell am start -W -n app.diakitw/.MainActivity > "${RUNNER_TEMP:?}/signed-11
 sleep 3
 [ -n "$(adb shell pidof app.diakitw | tr -d '\r')" ] || { echo 'FAIL signed release process exited' >&2; exit 1; }
 package=$(adb shell dumpsys package app.diakitw | tr -d '\r')
-printf '%s\n' "$package" | grep -F 'versionCode=112' >/dev/null
-printf '%s\n' "$package" | grep -F 'versionName=1.1.2' >/dev/null
+printf '%s\n' "$package" | grep -F 'versionCode=113' >/dev/null
+printf '%s\n' "$package" | grep -F 'versionName=1.1.3' >/dev/null
 check_offline || { echo 'FAIL network returned during signed launch' >&2; exit 1; }
 # Keep only bounded, non-sensitive evidence; never upload logs with IP fields.
-printf 'PASS signed release APK installed and launched offline; build 112; source %s\n' "$GITHUB_SHA" > release-candidate/signed-111-smoke.txt
+printf 'PASS signed release APK installed and launched offline; build 113; source %s\n' "$GITHUB_SHA" > release-candidate/signed-111-smoke.txt
 printf 'PASS native DEBUG probes: release111 portrait, landscape, large-font; measured RX/TX, scoped disk, map, offline fixtures. PASS signed RELEASE smoke: installed and launched offline; source %s\n' "$GITHUB_SHA" > release-candidate/native-111-status.txt

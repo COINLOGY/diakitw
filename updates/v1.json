@@ -2,30 +2,30 @@
   "schema": 1,
   "releases": [
     {
-      "version": "1.1.2",
-      "build": 112,
+      "version": "1.1.3",
+      "build": 113,
       "channel": "preview",
-      "notes": "diakitw 1.1.2: первый выпуск новой линии. macOS — измеренная история парка серверов за час, подписи осей и подсказки под курсором, оповещения по переходам, история диска и аптайма, экспорт CSV, адрес выхода в меню-баре, интервал опроса 5–60 с с переиспользованием SSH. Android — карта и геолокация, верные окна, User-Agent и лимит провайдера. Windows и Linux — портативные сборки. Подписи издателей Windows и macOS не получены; iOS только компилируется.",
+      "notes": "diakitw 1.1.3: первый выпуск новой линии. macOS — измеренная история парка серверов за час, подписи осей и подсказки под курсором, оповещения по переходам, история диска и аптайма, экспорт CSV, адрес выхода в меню-баре, интервал опроса 5–60 с с переиспользованием SSH. Android — карта и геолокация, верные окна, User-Agent и лимит провайдера. Windows и Linux — портативные сборки. Подписи издателей Windows и macOS не получены; iOS только компилируется.",
       "assets": {
         "macos-arm64": {
-          "url": "https://github.com/COINLOGY/diakitw/releases/download/v1.1.2/diakitw-1.1.2-macos-unsigned-arm64.dmg",
-          "size": 2069754,
-          "sha256": "853a0f16ef311747e1d5d8a108239353e1ad37ba65978e45443c103bf639a6a2"
+          "url": "https://github.com/COINLOGY/diakitw/releases/download/v1.1.3/diakitw-1.1.3-macos-unsigned-arm64.dmg",
+          "size": 2070734,
+          "sha256": "ea64e80d9d11065761ad6954210ac4c57e09e00b2cfece0cf0a65483f7e65e60"
         },
         "macos-x86_64": {
-          "url": "https://github.com/COINLOGY/diakitw/releases/download/v1.1.2/diakitw-1.1.2-macos-unsigned-x86_64.dmg",
-          "size": 2219086,
-          "sha256": "e728ecf9112433fb89268d7f9cec298ad0aecf3448df1b3d67a5039bbd0d2d5c"
+          "url": "https://github.com/COINLOGY/diakitw/releases/download/v1.1.3/diakitw-1.1.3-macos-unsigned-x86_64.dmg",
+          "size": 2221420,
+          "sha256": "81c1fa9bf979a27b43d5744bb85a1bfaaeb1aa7b903d48d83cc7507e69745b65"
         },
         "windows-x64": {
-          "url": "https://github.com/COINLOGY/diakitw/releases/download/v1.1.2/diakitw-1.1.2-windows-x64.zip",
-          "size": 158460401,
-          "sha256": "d86e6f27c05774c9f5436c47867ad0133b2c15e99dc464c73f8222ad1c9bad62"
+          "url": "https://github.com/COINLOGY/diakitw/releases/download/v1.1.3/diakitw-1.1.3-windows-x64.zip",
+          "size": 158460387,
+          "sha256": "bbe81f75447b295e8bce868730bcc55b59cc0c5a5c6d79c6933968a725f12c13"
         },
         "linux-x64": {
-          "url": "https://github.com/COINLOGY/diakitw/releases/download/v1.1.2/diakitw-1.1.2-linux-x64.tar.gz",
-          "size": 124397809,
-          "sha256": "e6863995e33b77a5611f3712437cb2b74e9d22f111603d21071c99d0f51153e2"
+          "url": "https://github.com/COINLOGY/diakitw/releases/download/v1.1.3/diakitw-1.1.3-linux-x64.tar.gz",
+          "size": 124397702,
+          "sha256": "91da10a789d8194eaf7c7a7573bc785aa92c50689b65f90eca33d4b36126a815"
         }
       }
     }

@@ -1,4 +1,4 @@
-name: iOS 1.1.2 unsigned compile/tests (no upload)
+name: iOS 1.1.3 unsigned compile/tests (no upload)
 on:
   push:
     branches: [feat/release-111-candidate]

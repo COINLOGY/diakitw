@@ -8,6 +8,8 @@ enum InstrumentTheme {
  static let lime = adaptive(NSColor(red: 0.65, green: 0.90, blue: 0.25, alpha: 1), NSColor(red: 0.25, green: 0.43, blue: 0.05, alpha: 1))
  static let cyan = adaptive(NSColor(red: 0.25, green: 0.75, blue: 1, alpha: 1), NSColor(red: 0.02, green: 0.38, blue: 0.55, alpha: 1))
  static let red = adaptive(NSColor(red: 1, green: 0.35, blue: 0.38, alpha: 1), NSColor(red: 0.72, green: 0.12, blue: 0.18, alpha: 1))
+ /// Занятая память на графике нагрузки: третий акцент, отличный и от CPU, и от сети.
+ static let amber = adaptive(NSColor(red: 1, green: 0.72, blue: 0.24, alpha: 1), NSColor(red: 0.62, green: 0.38, blue: 0.02, alpha: 1))
  static let panel = Color(nsColor: NSColor(name: nil) { appearance in
   appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
    ? NSColor(red: 0.12, green: 0.15, blue: 0.18, alpha: 1)

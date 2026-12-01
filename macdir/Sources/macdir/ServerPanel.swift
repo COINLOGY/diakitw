@@ -783,6 +783,79 @@ private func smoothPath(_ points: [CGPoint], clampHeight: CGFloat? = nil) -> Pat
  return path
 }
 
+/// Подпись серии в заголовке графика: точка цвета и текущее значение.
+private func chartLegend(color: Color, text: String) -> some View {
+ HStack(spacing: 3) {
+  Circle().fill(color).frame(width: 6, height: 6)
+  Text(text)
+   .font(.system(size: 9, weight: .medium, design: .monospaced))
+   .foregroundStyle(.secondary).lineLimit(1)
+ }
+}
+
+/// Непрерывные куски серии. Пропуск замера или пауза между опросами дают разрыв:
+/// рисовать его провалом к половине пика нельзя — это читается как «величина упала»,
+/// хотя сервер просто не ответил. Разрыв соединяется пунктиром.
+private func chartSeriesSegments<T>(_ readings: [T?], size: CGSize, now: Double, range: ServerHistoryRange,
+                                    timestamp: (T) -> Double, value: (T) -> Double?) -> [[CGPoint]] {
+ guard size.width > 0, size.height > 0, range.seconds > 0, now.isFinite else { return [] }
+ var segments: [[CGPoint]] = []
+ var current: [CGPoint] = []
+ var previousAt: Double?
+ var broken = false
+ func flush() {
+  if !current.isEmpty { segments.append(current); current = [] }
+ }
+ for item in readings {
+  guard let item, let measured = value(item), measured.isFinite else { broken = true; continue }
+  let at = timestamp(item)
+  guard at.isFinite else { broken = true; continue }
+  let x = size.width * CGFloat((at - (now - range.seconds)) / range.seconds)
+  let y = size.height * CGFloat(1 - min(1, max(0, measured / 100)))
+  if broken {
+   flush(); broken = false
+  } else if let previousAt, at - previousAt > 45 {
+   flush()
+  }
+  current.append(CGPoint(x: x, y: y))
+  previousAt = at
+ }
+ flush()
+ return segments
+}
+
+/// Линия серии: куски сплошные и с точками замеров, разрывы — пунктиром.
+/// Края окна держат крайние замеры, чтобы линия не «догоняла» данные.
+private func drawChartSeries(_ context: GraphicsContext, segments: [[CGPoint]], size: CGSize,
+                             color: Color, dot: CGFloat) {
+ for (index, segment) in segments.enumerated() {
+  guard let first = segment.first, let last = segment.last else { continue }
+  if index > 0, let previousLast = segments[index - 1].last {
+   var bridge = Path()
+   bridge.move(to: previousLast)
+   bridge.addLine(to: first)
+   context.stroke(bridge, with: .color(color.opacity(0.55)),
+                  style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+  }
+  var drawable = segment
+  if index == 0, first.x > 1 {
+   drawable.insert(CGPoint(x: 0, y: first.y), at: 0)
+  }
+  if index == segments.count - 1, last.x < size.width - 1 {
+   drawable.append(CGPoint(x: size.width, y: last.y))
+  }
+  if drawable.count > 1 {
+   context.stroke(smoothPath(drawable, clampHeight: size.height), with: .color(color), lineWidth: 1.5)
+  }
+  if dot > 0 {
+   for point in segment {
+    context.fill(Path(ellipseIn: CGRect(x: point.x - dot, y: point.y - dot, width: dot * 2, height: dot * 2)),
+                 with: .color(color))
+   }
+  }
+ }
+}
+
 /// Левая шкала графика: верх, середина, ноль.
 private func chartAxisLabels(top: String, middle: String, bottom: String, compact: Bool) -> some View {
  VStack(alignment: .trailing, spacing: 0) {
@@ -830,83 +903,68 @@ private struct ServerLoadActivity: View {
  let sample: ServerTelemetry?
  let now: Double
  var range: ServerHistoryRange = .fiveMinutes
- /// Compact mode is used by the fleet card: shorter title with the live value.
+ /// Compact mode is used by the fleet card: shorter title with both live values.
  var compact = false
  @State private var hoverX: CGFloat?
  var body: some View {
   let readings = state.load(in: range, now: now)
-  let title: String = compact
-   ? "CPU · " + MetricPresentation.percent(sample?.cpuPercent)
-   : "История нагрузки · CPU"
+  let cpu = MetricPresentation.percent(sample?.cpuPercent)
+  let memory = MetricPresentation.percent(sample?.memoryPercent)
+  let title: String = compact ? "CPU " + cpu + " · Память " + memory : "История · CPU и память"
+  let hasReadings = readings.contains { point in
+   guard let point else { return false }
+   return point.percent != nil || point.memory != nil
+  }
   VStack(alignment: .leading, spacing: 4) {
-   Text(title)
-    .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-   if readings.contains(where: { $0?.percent != nil }) {
+   HStack(spacing: 6) {
+    Text(title)
+     .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+    Spacer(minLength: 0)
+    if !compact {
+     chartLegend(color: InstrumentTheme.lime, text: "CPU " + cpu)
+     chartLegend(color: InstrumentTheme.amber, text: "Память " + memory)
+    }
+   }
+   if hasReadings {
     HStack(alignment: .top, spacing: 3) {
      chartAxisLabels(top: "100%", middle: "50%", bottom: "0%", compact: compact)
      Canvas { context, size in
      drawChartGrid(context, size: size)
-     // Пропуск замера заполняется половиной последнего максимума — средним
-     // между нулём и пиком: линия непрерывна и не выглядит обрывом.
-     var pts: [CGPoint] = []
-     var previous: ServerLoadPoint?
-     var dropToZero = false
-     let peak = readings.compactMap { $0?.percent }.max() ?? 0
-     let fillY = max(0, Double(size.height) * (1 - (peak / 2) / 100))
-     func zero(_ x: Double) { pts.append(CGPoint(x: x, y: fillY)) }
-     var firstSampleX: Double?
-     var firstSampleY: Double = 0
-     var lastSampleX: Double = 0
-     var lastSampleY: Double = 0
-     for point in readings {
-      guard let point, let value = point.percent else { dropToZero = true; continue }
-      let x = Double(size.width) * ((point.sampledAt - (now - range.seconds)) / range.seconds)
-      let y = Double(size.height) * (1 - value / 100)
-      let position = CGPoint(x: x, y: y)
-      if firstSampleX == nil { firstSampleX = x; firstSampleY = y }
-      lastSampleX = x; lastSampleY = y
-      if dropToZero {
-       zero(Double(pts.last?.x ?? 0)); zero(x); dropToZero = false
-      } else if let previous, !point.follows(previous) {
-       zero(Double(pts.last?.x ?? CGFloat(x))); zero(x)
-      }
-      pts.append(position)
-      previous = point
-      context.fill(Path(ellipseIn: CGRect(x: x - 1.5, y: y - 1.5, width: 3, height: 3)), with: .color(InstrumentTheme.lime))
-     }
-     if dropToZero { zero(Double(size.width)) }
-     // Края тянутся за крайними замерами: слева — первым значением, справа —
-     // последним. Линия не «догоняет» данные и не проваливается к середине.
-     if let firstX = firstSampleX, firstX > 1 {
-      pts.insert(CGPoint(x: 0, y: firstSampleY), at: 0)
-     }
-     if !dropToZero, lastSampleX < Double(size.width) - 1 {
-      pts.append(CGPoint(x: Double(size.width), y: lastSampleY))
-     }
-     if pts.count > 1 {
-      context.stroke(smoothPath(pts, clampHeight: size.height), with: .color(InstrumentTheme.lime), lineWidth: 1.5)
-     }
-     // Курсор: время замера и его значение прямо на графике.
+     // Память рисуется первой: линия CPU остаётся сверху и не тонет под ней.
+     let memorySegments = chartSeriesSegments(readings, size: size, now: now, range: range,
+                                              timestamp: { $0.sampledAt }, value: { $0.memory })
+     let cpuSegments = chartSeriesSegments(readings, size: size, now: now, range: range,
+                                           timestamp: { $0.sampledAt }, value: { $0.percent })
+     drawChartSeries(context, segments: memorySegments, size: size, color: InstrumentTheme.amber, dot: 1.2)
+     drawChartSeries(context, segments: cpuSegments, size: size, color: InstrumentTheme.lime, dot: 1.5)
+     // Курсор: время замера и оба значения прямо на графике.
      if let hoverX, size.width > 0 {
       let moment = now - range.seconds + Double(hoverX / size.width) * range.seconds
-      let measured = readings.compactMap { $0 }.filter { $0.percent != nil }
+      let measured = readings.compactMap { $0 }.filter { $0.percent != nil || $0.memory != nil }
       if let nearest = measured.min(by: { abs($0.sampledAt - moment) < abs($1.sampledAt - moment) }) {
        let x = size.width * CGFloat((nearest.sampledAt - (now - range.seconds)) / range.seconds)
-       let y = size.height * CGFloat(1 - (nearest.percent ?? 0) / 100)
        drawChartCursor(context, size: size, x: x, accent: InstrumentTheme.lime)
-       drawChartDot(context, x: x, y: y, accent: InstrumentTheme.lime)
+       if let percent = nearest.percent {
+        drawChartDot(context, x: x, y: size.height * CGFloat(1 - min(1, max(0, percent / 100))),
+                     accent: InstrumentTheme.lime)
+       }
+       if let memory = nearest.memory {
+        drawChartDot(context, x: x, y: size.height * CGFloat(1 - min(1, max(0, memory / 100))),
+                     accent: InstrumentTheme.amber)
+       }
        drawChartTip(context, size: size, at: x,
                     lines: [chartTimeLabel(nearest.sampledAt),
-                            "CPU " + MetricPresentation.percent(nearest.percent)],
+                            "CPU " + MetricPresentation.percent(nearest.percent),
+                            "Память " + MetricPresentation.percent(nearest.memory)],
                     accent: InstrumentTheme.lime)
       }
      }
      }.chartHoverTracking($hoverX)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .accessibilityLabel("История реально измеренной загрузки CPU: шкала 0–100 %")
+      .accessibilityLabel("История измеренной загрузки CPU и занятой памяти: шкала 0–100 %")
     }
    } else {
-    Text("История CPU: Н/Д").font(.caption2).foregroundStyle(.secondary)
+    Text("История CPU и памяти: Н/Д").font(.caption2).foregroundStyle(.secondary)
      .frame(maxWidth: .infinity, maxHeight: .infinity)
    }
    ServerHistoryAxis(range: range, now: now)

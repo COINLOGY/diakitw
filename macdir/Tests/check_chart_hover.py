@@ -33,9 +33,10 @@ assert servers.count('@State private var hoverX: CGFloat?') == 2, 'нужны о
 assert servers.count('.chartHoverTracking($hoverX)') == 2
 assert servers.count('chartTimeLabel(nearest.sampledAt)') == 2, 'время замера на обоих графиках'
 assert '"CPU " + MetricPresentation.percent(nearest.percent)' in servers
+assert '"Память " + MetricPresentation.percent(nearest.memory)' in servers, 'память в подсказке графика нагрузки'
 assert 'chartRateText(nearest.received) + " ↓' in servers, 'единица перед стрелкой, как в остальном интерфейсе'
 assert servers.count('drawChartDot(') >= 3, 'точка на приёме и на отдаче'
-assert 'let measured = readings.compactMap { $0 }.filter { $0.percent != nil }' in servers
+assert 'let measured = readings.compactMap { $0 }.filter { $0.percent != nil || $0.memory != nil }' in servers
 assert 'let measured = readings.compactMap { $0 }.filter { $0.hasMeasurement }' in servers
 
 # --- панель «Этот Mac»: сетевой график ---

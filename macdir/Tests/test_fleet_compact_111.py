@@ -50,9 +50,12 @@ class FleetCompactLayout(unittest.TestCase):
         # Края держат крайние замеры: слева первое значение, справа последнее.
         self.assertIn('pts.insert(CGPoint(x: 0, y: firstSampleY), at: 0)', view)
         self.assertIn('pts.append(CGPoint(x: Double(size.width), y: lastSampleY))', view)
-        # Пропуск заполняется половиной последнего максимума (среднее между
-        # нулём и пиком), а не нулём и не разрывом.
-        self.assertIn('(1 - (peak / 2) / 100)', view)
+        # Разрыв на графике нагрузки — пунктир, а не провал к половине пика:
+        # провал читается как «величина упала», хотя сервер просто не ответил.
+        self.assertIn('style: StrokeStyle(lineWidth: 1, dash: [3, 3])', view)
+        self.assertIn('let cpuSegments = chartSeriesSegments(readings', view)
+        self.assertIn('let memorySegments = chartSeriesSegments(readings', view)
+        # Сеть по-прежнему сажает пропуск на половину своего пика.
         self.assertIn('min(1, (seriesPeak / 2) / scale)', view)
         self.assertNotIn('path.addLine(to: position)', view)
         self.assertIn('ServerNetworkActivity(', row)
@@ -78,7 +81,7 @@ class FleetCompactLayout(unittest.TestCase):
     def test_load_history_uses_timestamps_and_period_not_poll_indices(self):
         self.assertIn("public enum ServerHistoryRange:", core)
         self.assertIn("public struct ServerLoadPoint", core)
-        self.assertIn("sampledAt: sampledAt, percent: sample.cpuPercent", core)
+        self.assertIn("percent: sample.cpuPercent, memory: sample.memoryPercent", core)
         self.assertIn("public func load(in range: ServerHistoryRange, now: Double)", core)
         self.assertIn("public func traffic(in range: ServerHistoryRange, now: Double)", core)
 
@@ -90,7 +93,8 @@ class FleetCompactLayout(unittest.TestCase):
         self.assertIn("ForEach(ServerHistoryRange.allCases", view)
         detail = view.split("private struct ServerHostPanel:", 1)[1]
         self.assertLess(detail.index("ServerLoadActivity("), detail.index("ServerNetworkActivity("))
-        self.assertIn("История нагрузки", view)
+        self.assertIn("История · CPU и память", view)
+        self.assertIn('"Память " + memory', view)
 
     def test_polling_keeps_running_in_background(self):
         # История для графиков должна копиться и без фокуса: опрос стартует один
