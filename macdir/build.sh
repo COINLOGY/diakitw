@@ -72,6 +72,7 @@ python3 Tests/run_server_management_checks.py "${TMPDIR:?Set an owned scratch di
 python3 Tests/check_traffic_ui.py
 python3 Tests/check_internet_ui.py
 python3 Tests/test_server_probe.py
+python3 Tests/test_manual_order.py
 python3 Tests/check_servers_ui.py
 python3 Tests/check_alerts_export.py
 python3 Tests/check_chart_hover.py

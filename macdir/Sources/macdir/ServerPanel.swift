@@ -62,7 +62,8 @@ import MacdirCore
   let now = Date().timeIntervalSince1970
   var chunks: [String] = []
   var rows = 0
-  for config in configs.sorted(by: { $0.name < $1.name }) {
+  // Порядок серверов в CSV — тот же, что владелец задал в списке.
+  for config in configs {
    guard let state = states[config.id] else { continue }
    let block = ServerHistoryExport.csv(server: config.name, state: state, range: range, now: now)
    let parts = block.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
@@ -244,6 +245,19 @@ import MacdirCore
   }
   catch { managementError = (error as? LocalizedError)?.errorDescription ?? "Не удалось изменить servers.json." }
   removing = nil
+ }
+ /// Порядок списка задаёт владелец: стрелки в контекстном меню строки.
+ func moveServer(_ config: ServerConfig, up: Bool) {
+  guard let snapshot else { return }
+  do {
+   apply(try store.move(id: config.id, offset: up ? -1 : 1, expected: snapshot))
+   managementError = nil
+  }
+  catch { managementError = (error as? LocalizedError)?.errorDescription ?? "Не удалось изменить servers.json." }
+ }
+ func canMove(_ config: ServerConfig, up: Bool) -> Bool {
+  guard let index = configs.firstIndex(where: { $0.id == config.id }) else { return false }
+  return up ? index > 0 : index < configs.count - 1
  }
  func setVisible(_ value: Bool) {
   guard visible != value else { return }
@@ -528,6 +542,12 @@ private struct ServerTreePanel: View {
   .buttonStyle(.bordered)
   .tint(tint)
   .accessibilityAddTraits(traits)
+  .contextMenu {
+   Button("Переместить выше") { model.moveServer(config, up: true) }
+    .disabled(!model.canMove(config, up: true))
+   Button("Переместить ниже") { model.moveServer(config, up: false) }
+    .disabled(!model.canMove(config, up: false))
+  }
  }
 }
 

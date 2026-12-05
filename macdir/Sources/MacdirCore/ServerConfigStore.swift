@@ -35,6 +35,18 @@ public struct ServerConfigStore {
   for key in ["id", "name", "target", "identityFile", "role", "domain", "ipAddress", "country", "authentication", "port", "passwordReference"] { objects[index][key] = encoded[key] }
   return try save(objects, expected: expected)
  }
+ /// Ручной порядок: запись меняется местами с соседней, отдельного поля
+ /// «позиция» нет — порядок в списке совпадает с порядком в servers.json.
+ public func move(id: String, offset: Int, expected: Snapshot) throws -> Snapshot {
+  guard offset == -1 || offset == 1 else { throw Failure.changed }
+  var objects = try objects(expected.data)
+  guard let index = objects.firstIndex(where: { $0["id"] as? String == id }) else { throw Failure.changed }
+  let target = index + offset
+  guard objects.indices.contains(target) else { throw Failure.changed }
+  objects.swapAt(index, target)
+  return try save(objects, expected: expected)
+ }
+
  public func remove(id: String, expected: Snapshot) throws -> Snapshot {
   var objects = try objects(expected.data)
   guard objects.contains(where: { $0["id"] as? String == id }) else { throw Failure.changed }
