@@ -35,6 +35,18 @@ public struct ServerConfigStore {
   for key in ["id", "name", "target", "identityFile", "role", "domain", "ipAddress", "country", "authentication", "port", "passwordReference"] { objects[index][key] = encoded[key] }
   return try save(objects, expected: expected)
  }
+ /// Перенос записи на произвольную позицию: так работает перетаскивание
+ /// строки в списке. Позиция зажимается в границы существующего массива.
+ public func reorder(id: String, to index: Int, expected: Snapshot) throws -> Snapshot {
+  var objects = try objects(expected.data)
+  guard let from = objects.firstIndex(where: { $0["id"] as? String == id }) else { throw Failure.changed }
+  let target = min(max(index, 0), objects.count - 1)
+  guard from != target else { return expected }
+  let item = objects.remove(at: from)
+  objects.insert(item, at: target)
+  return try save(objects, expected: expected)
+ }
+
  /// Ручной порядок: запись меняется местами с соседней, отдельного поля
  /// «позиция» нет — порядок в списке совпадает с порядком в servers.json.
  public func move(id: String, offset: Int, expected: Snapshot) throws -> Snapshot {

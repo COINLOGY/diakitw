@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import AppKit
 import MacdirCore
 
@@ -255,6 +256,15 @@ import MacdirCore
   }
   catch { managementError = (error as? LocalizedError)?.errorDescription ?? "Не удалось изменить servers.json." }
  }
+ /// Перенос строки на позицию: перетаскивание мышью и стрелки меню зовут одно.
+ func reorderServer(_ id: String, to index: Int) {
+  guard let snapshot else { return }
+  do {
+   apply(try store.reorder(id: id, to: index, expected: snapshot))
+   managementError = nil
+  }
+  catch { managementError = (error as? LocalizedError)?.errorDescription ?? "Не удалось изменить servers.json." }
+ }
  func canMove(_ config: ServerConfig, up: Bool) -> Bool {
   guard let index = configs.firstIndex(where: { $0.id == config.id }) else { return false }
   return up ? index > 0 : index < configs.count - 1
@@ -461,6 +471,24 @@ private func serverTime(_ epoch: Double?) -> String {
  return formatter.string(from: Date(timeIntervalSince1970: epoch))
 }
 
+/// Перетаскивание строки списка: цель — индекс строки, на которую отпустили.
+/// Порядок пишется один раз, при отпускании, а не на каждом проходе курсора.
+private struct ServerRowDrop: DropDelegate {
+ let index: Int
+ @Binding var dragged: String?
+ let move: (String, Int) -> Void
+ func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
+ func performDrop(info: DropInfo) -> Bool {
+  guard let id = dragged else { return false }
+  dragged = nil
+  // Делегат приёма не изолирован на главном потоке, поэтому запись порядка
+  // уходит в main: иначе Swift не даёт трогать состояние окна.
+  let target = index
+  DispatchQueue.main.async { move(id, target) }
+  return true
+ }
+}
+
 /// Одна строка о состоянии сервера: давность ответа, тренд диска, сбои.
 private func fleetStatusLine(state: ServerState, now: Double) -> String {
  var parts: [String] = ["ответ " + state.lastAnswerText(now: now)]
@@ -492,13 +520,23 @@ private struct ServerTreePanel: View {
  @ObservedObject var model: ServersModel
  @Binding var expanded: Bool
  let now: Double
+ @State private var dragged: String?
 
  var body: some View {
   VStack(alignment: .leading, spacing: 9) {
    Text("Серверы · \(model.configs.count) / 16").font(.headline)
    allServers
    DisclosureGroup("Подключения", isExpanded: $expanded) {
-    ForEach(model.configs) { config in connectionRow(config) }
+    ForEach(Array(model.configs.enumerated()), id: \.element.id) { index, config in
+     connectionRow(config)
+      .onDrag {
+       dragged = config.id
+       return NSItemProvider(object: config.id as NSString)
+      }
+      .onDrop(of: [.text], delegate: ServerRowDrop(index: index, dragged: $dragged) { id, target in
+       model.reorderServer(id, to: target)
+      })
+    }
    }
    if model.configs.isEmpty {
     Text("Добавьте сервер с готовым SSH-доступом.").font(.caption).foregroundStyle(.secondary)
@@ -617,7 +655,7 @@ private struct ServerWorkspace: View {
  var body: some View {
    HStack(alignment: .top, spacing: 14) {
     ServerTreePanel(model: model, expanded: $treeExpanded, now: now)
-    VStack(alignment: .leading, spacing: 12) {
+    VStack(alignment: .leading, spacing: 7) {
      if let id = model.selectedServerID, let config = model.configs.first(where: { $0.id == id }) {
       HStack {
        Text("Выбранное подключение").font(.headline)
@@ -671,10 +709,10 @@ private struct ServerFleetRow: View {
   let address = addressWithCountry(config.target + ":" + String(config.port), geo)
   let detail = fleetStatusLine(state: state, now: now)
   Button(action: open) {
-   VStack(alignment: .leading, spacing: 8) {
-    HStack(spacing: 8) {
-     VStack(alignment: .leading, spacing: 3) {
-      Text(config.name).font(.headline).lineLimit(1)
+   VStack(alignment: .leading, spacing: 5) {
+    HStack(spacing: 6) {
+     VStack(alignment: .leading, spacing: 1) {
+      Text(config.name).font(.subheadline.weight(.semibold)).lineLimit(1)
       Text(address).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1)
       Text(detail).font(.caption2.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
      }.frame(maxWidth: .infinity, alignment: .leading)
@@ -683,7 +721,7 @@ private struct ServerFleetRow: View {
      Image(systemName: "chevron.right").foregroundStyle(.secondary)
     }
     GeometryReader { geometry in
-     let side = min(84, max(72, (geometry.size.width - 40) / 13))
+     let side = min(66, max(58, (geometry.size.width - 40) / 15))
      let interface = sample?.preferredInterface
      let traffic = state.traffic(for: interface, in: range, now: now)
      let rxPeaks = traffic.compactMap { $0?.received }
@@ -712,8 +750,8 @@ private struct ServerFleetRow: View {
       ServerNetworkActivity(state: state, sample: sample, now: now, range: range, compact: true)
        .frame(maxWidth: .infinity).frame(height: side)
      }.frame(maxWidth: .infinity, alignment: .leading)
-    }.frame(height: 111)
-   }.padding(10).frame(maxWidth: .infinity, alignment: .leading)
+    }.frame(height: 84)
+   }.padding(7).frame(maxWidth: .infinity, alignment: .leading)
     .background(.quaternary.opacity(0.25), in: RoundedRectangle(cornerRadius: 10))
   }.buttonStyle(.plain).accessibilityLabel(config.name + ", " + (sample == nil ? "Нет свежих данных" : "На связи"))
  }

@@ -24,6 +24,24 @@ assert '.disabled(!model.canMove(config, up: false))' in panel
 
 # Порядок списка совпадает с порядком файла: пересортировки нет ни в панели, ни в выгрузке.
 tree = panel[panel.index('private struct ServerTreePanel: View'):panel.index('struct ServerPanel: View')]
-assert 'ForEach(model.configs) { config in connectionRow(config) }' in tree
+assert 'ForEach(Array(model.configs.enumerated()), id: \\.element.id) { index, config in' in tree
 assert 'sorted(by: { $0.name' not in panel, 'пересортировка по имени скрыла бы ручной порядок'
 print('ручной порядок списка: связка на месте')
+# Перетаскивание строки: жест, приём, одно сохранение при отпускании.
+assert '.onDrag {' in panel and 'NSItemProvider(object: config.id as NSString)' in panel
+assert '.onDrop(of: [.text], delegate: ServerRowDrop(index: index, dragged: $dragged)' in panel
+assert 'model.reorderServer(id, to: target)' in panel
+assert 'func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }' in panel
+assert 'func performDrop(info: DropInfo) -> Bool {' in panel
+assert 'guard let id = dragged else { return false }' in panel, 'приём без перетаскиваемой строки бесполезен'
+assert 'public func reorder(id: String, to index: Int, expected: Snapshot) throws -> Snapshot' in store
+assert 'objects.remove(at: from)' in store and 'objects.insert(item, at: target)' in store
+assert 'let target = min(max(index, 0), objects.count - 1)' in store, 'позиция зажимается в границы'
+
+# Убористая карточка: высота блока приборов, размер шкалы и поля.
+assert 'let side = min(66, max(58, (geometry.size.width - 40) / 15))' in panel, 'шкала приборов крупнее нужного'
+assert '.frame(height: 84)' in panel and '.frame(height: 111)' not in panel
+assert '.padding(7).frame(maxWidth: .infinity, alignment: .leading)' in panel
+assert 'VStack(alignment: .leading, spacing: 5) {' in panel
+print('убористость и перетаскивание: связка на месте')
+
