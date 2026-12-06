@@ -73,11 +73,11 @@ for f in list((p/'Sources/MacdirCore').glob('*.swift'))+list((p/'Sources/macdir'
         for chart in ['load', 'network']:
             if chart == 'load':
                 token = 'ServerLoadActivity(state: state, sample: sample, now: now, range: range, compact: true)\n'
-                expected = 1
             else:
                 token = 'ServerNetworkActivity(state: state, sample: sample, now: now, range: range, compact: true)\n'
-                expected = 1
-            assert text.count(token) == expected, token
+            # График встречается во всех видах карточки; проба ставится на вид
+            # «Приборы» — его строка идёт в файле первой.
+            assert text.count(token) >= 1, token
             text=text.replace(token, token.rstrip('\n')+'.layoutProbe("fleet-" + config.id + "-'+chart+'")\n', 1)
         text=text.replace('}.frame(height: 84)\n', '}.frame(height: 84).layoutProbe("fleet-" + config.id + "-row")\n', 1)
     if f.name=='NeedleGauge.swift':
