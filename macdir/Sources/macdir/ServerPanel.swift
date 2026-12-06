@@ -868,8 +868,8 @@ private struct FleetMetrics {
   rx = sample?.network.first(where: { $0.name == interface })?.rx
   tx = sample?.network.first(where: { $0.name == interface })?.tx
   let traffic = state.traffic(for: interface, in: range, now: now).compactMap { $0 }
-  peakRX = traffic.map { $0.received }.max()
-  peakTX = traffic.map { $0.sent }.max()
+  peakRX = traffic.compactMap { $0.received }.max()
+  peakTX = traffic.compactMap { $0.sent }.max()
  }
 }
 
@@ -1167,8 +1167,9 @@ private struct FleetRowsRow: View {
   let memorySeries = readings.map { $0?.memory }
   let traffic = state.traffic(for: sample?.preferredInterface, in: range, now: now)
   let peak = max(65_536, (traffic.compactMap { $0?.received } + traffic.compactMap { $0?.sent }).max() ?? 0)
-  let rxSeries = traffic.map { $0.map { $0.received / peak } }
-  let txSeries = traffic.map { $0.map { $0.sent / peak } }
+  // Ряд для спарклайна: пропуски замера остаются пропусками, а не нулями.
+  let rxSeries: [Double?] = traffic.map { element in element.flatMap { $0.received }.map { $0 / peak } }
+  let txSeries: [Double?] = traffic.map { element in element.flatMap { $0.sent }.map { $0 / peak } }
   Button(action: open) {
    HStack(spacing: 10) {
     Circle().fill(sample != nil ? Color.green : Color.orange).frame(width: 7, height: 7)
