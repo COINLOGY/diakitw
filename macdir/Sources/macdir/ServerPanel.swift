@@ -640,26 +640,13 @@ struct ServerPanel: View {
      Spacer()
      Text("SSH · только чтение").foregroundStyle(.secondary)
      HStack(spacing: 4) {
-      Text("Обновление").font(.caption).foregroundStyle(.secondary)
+      Text("Опрос").font(.caption).foregroundStyle(.secondary).fixedSize()
       ForEach(ServersModel.intervalChoices, id: \.self) { seconds in
        ModeChip(title: "\(seconds) с", isOn: model.refreshInterval == seconds) { model.setInterval(seconds) }
+        .fixedSize()
       }
      }
      .help("Интервал опроса SSH. При 5–30 с соединение не пересоздаётся: опрос идёт по одному keep-alive-каналу")
-     Menu {
-      ForEach(ServerCardStyle.allCases) { style in
-       Button {
-        model.setCardStyle(style)
-       } label: {
-        Text((model.cardStyle == style ? "✓ " : "   ") + style.title + " — " + style.hint)
-       }
-      }
-     } label: {
-      Label(model.cardStyle.title, systemImage: "square.grid.2x2")
-       .labelStyle(.titleAndIcon)
-     }
-     .menuStyle(.borderlessButton).fixedSize()
-     .help("Вид карточки сервера: приборы, плитки, кольца, строка, стрелки, чипы. Выбор сохраняется и применяется к парку.")
      ModeChip(title: "В фоне", systemImage: "arrow.triangle.2.circlepath", isOn: model.backgroundCollecting) {
       model.setBackgroundCollecting(!model.backgroundCollecting)
      }
@@ -674,6 +661,20 @@ struct ServerPanel: View {
      }
      .help("Сохранить историю всех серверов в CSV за выбранный период")
      Button("Обновить") { model.reload(); model.refresh() }
+     Menu {
+      ForEach(ServerCardStyle.allCases) { style in
+       Button {
+        model.setCardStyle(style)
+       } label: {
+        Text((model.cardStyle == style ? "✓ " : "   ") + style.title + " — " + style.hint)
+       }
+      }
+     } label: {
+      Label(model.cardStyle.title, systemImage: "square.grid.2x2")
+       .labelStyle(.titleAndIcon)
+     }
+     .menuStyle(.borderlessButton).fixedSize()
+     .help("Вид карточки сервера: приборы, плитки, кольца, строка, стрелки, чипы. Выбор сохраняется и применяется к парку.")
     }
     if let error = model.configError { Text(error).foregroundStyle(.orange).textSelection(.enabled) }
     if let error = model.managementError, !model.adding { Text(error).foregroundStyle(.orange) }
