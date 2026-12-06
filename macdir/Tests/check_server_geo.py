@@ -69,7 +69,14 @@ assert 'ServerGeoRules.isFresh(cached, now: now)' in panel, 'кэш не зап�
 assert 'geoStore.prune(keeping: Set(value.configs.map { $0.id }))' in panel
 assert 'guard let label = geo?.label else { return base }' in panel, 'страна выводится после адреса'
 assert 'return base + " " + label' in panel
-assert panel.count('addressWithCountry(') == 4, 'функция и три места показа'
+# Функция объявлена один раз; показывается в строке списка, в карточке парка
+# (каждый вид карточки) и в панели сервера — поэтому мест стало больше трёх.
+assert panel.count('private func addressWithCountry(') == 1, 'функция адреса объявлена один раз'
+assert panel.count('addressWithCountry(') >= 4, 'функция и места показа'
+for place in ['addressWithCountry(config.headerAddress + ":"',
+              'addressWithCountry(config.headerAddress, geo)',
+              'addressWithCountry(config.target + ":"']:
+    assert place in panel, 'место показа страны: ' + place
 # найденная страна не должна подменяться на догадку при отсутствии данных
 assert '?? "страна неизвестна"' not in panel
 
