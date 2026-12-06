@@ -636,7 +636,7 @@ struct ServerPanel: View {
   ScrollView {
    VStack(alignment: .leading, spacing: 14) {
     HStack {
-     Label("Серверы", systemImage: "server.rack").font(.largeTitle.bold())
+     Label("Серверы", systemImage: "server.rack").font(.largeTitle.bold()).fixedSize()
      Spacer()
      Text("SSH · только чтение").foregroundStyle(.secondary)
      HStack(spacing: 4) {
@@ -655,10 +655,11 @@ struct ServerPanel: View {
        }
       }
      } label: {
-      Label("Вид: " + model.cardStyle.title, systemImage: "square.grid.2x2")
+      Label(model.cardStyle.title, systemImage: "square.grid.2x2")
+       .labelStyle(.titleAndIcon)
      }
      .menuStyle(.borderlessButton).fixedSize()
-     .help("Вид карточки сервера. Выбор сохраняется и применяется к парку и к CSV.")
+     .help("Вид карточки сервера: приборы, плитки, кольца, строка, стрелки, чипы. Выбор сохраняется и применяется к парку.")
      ModeChip(title: "В фоне", systemImage: "arrow.triangle.2.circlepath", isOn: model.backgroundCollecting) {
       model.setBackgroundCollecting(!model.backgroundCollecting)
      }

@@ -57,7 +57,7 @@ assert 'UserDefaults.standard.set(style.rawValue, forKey: "server.cardStyle")' i
 assert '@Published var cardStyle = ServersModel.storedCardStyle()' in panel
 assert 'ForEach(ServerCardStyle.allCases) { style in' in panel
 assert 'model.setCardStyle(style)' in panel
-assert '.help("Вид карточки сервера. Выбор сохраняется' in panel
+assert '.help("Вид карточки сервера: приборы, плитки, кольца, строка, стрелки, чипы. Выбор сохраняется' in panel
 # Переключатель покрывает все шесть видов и не теряет данные строки
 sw = panel[panel.index('private struct ServerFleetCard: View'):panel.index('private struct FleetTilesRow: View')]
 for renderer in ['ServerFleetRow(', 'FleetTilesRow(', 'FleetRingsRow(', 'FleetRowsRow(', 'FleetNeedlesRow(', 'FleetChipsRow(']:
