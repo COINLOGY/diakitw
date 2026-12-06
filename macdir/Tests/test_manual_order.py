@@ -45,3 +45,22 @@ assert '.padding(7).frame(maxWidth: .infinity, alignment: .leading)' in panel
 assert 'VStack(alignment: .leading, spacing: 5) {' in panel
 print('убористость и перетаскивание: связка на месте')
 
+
+# ---- Виды карточки: шесть вариантов, выбор в меню, сохранение выбора ----
+assert 'enum ServerCardStyle: String, CaseIterable, Identifiable {' in panel
+assert 'case gauges, tiles, rings, rows, needles, chips' in panel, 'шесть видов объявлены одним перечислением'
+for title in ['"Приборы"', '"Плитки"', '"Кольца"', '"Строка"', '"Стрелки"', '"Чипы"']:
+    assert title in panel, title
+assert panel.count('case .gauges: return "') >= 1 and 'case .chips: return "Чипы"' in panel
+assert 'UserDefaults.standard.string(forKey: "server.cardStyle")' in panel
+assert 'UserDefaults.standard.set(style.rawValue, forKey: "server.cardStyle")' in panel
+assert '@Published var cardStyle = ServersModel.storedCardStyle()' in panel
+assert 'ForEach(ServerCardStyle.allCases) { style in' in panel
+assert 'model.setCardStyle(style)' in panel
+assert '.help("Вид карточки сервера. Выбор сохраняется' in panel
+# Переключатель покрывает все шесть видов и не теряет данные строки
+sw = panel[panel.index('private struct ServerFleetCard: View'):panel.index('private struct FleetTilesRow: View')]
+for renderer in ['ServerFleetRow(', 'FleetTilesRow(', 'FleetRingsRow(', 'FleetRowsRow(', 'FleetNeedlesRow(', 'FleetChipsRow(']:
+    assert renderer in sw, renderer
+assert 'ServerFleetCard(style: model.cardStyle, config: config' in panel, 'список рисует выбранный вид'
+print('шесть видов карточки: связка на месте')

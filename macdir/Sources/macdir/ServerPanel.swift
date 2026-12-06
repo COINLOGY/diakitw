@@ -3,6 +3,34 @@ import UniformTypeIdentifiers
 import AppKit
 import MacdirCore
 
+
+/// Вид карточки сервера: владелец выбирает в меню «Вид», выбор хранится
+/// в UserDefaults и переживает перезапуск. `gauges` — прежний вид приборами.
+enum ServerCardStyle: String, CaseIterable, Identifiable {
+ case gauges, tiles, rings, rows, needles, chips
+ var id: String { rawValue }
+ var title: String {
+  switch self {
+  case .gauges: return "Приборы"
+  case .tiles: return "Плитки"
+  case .rings: return "Кольца"
+  case .rows: return "Строка"
+  case .needles: return "Стрелки"
+  case .chips: return "Чипы"
+  }
+ }
+ var hint: String {
+  switch self {
+  case .gauges: return "Спидометры с дугами: привычный вид, шесть приборов"
+  case .tiles: return "Крупное число и полоса заполнения — быстрее всего читаются"
+  case .rings: return "Кольцо заполняется по доле, процент внутри"
+  case .rows: return "Одна строка на сервер: весь парк на одном экране"
+  case .needles: return "Узкая дуга и контрастная стрелка вместо широкой шкалы"
+  case .chips: return "Четыре чипа слева, графики CPU и сети справа"
+  }
+ }
+}
+
 @MainActor final class ServersModel: ObservableObject {
  @Published var section = 0
  @Published var selectedServerID: String?
@@ -24,10 +52,21 @@ import MacdirCore
  /// Интервал опроса SSH и постоянный сбор — настройки владельца, переживают перезапуск.
  static let intervalChoices = [5, 10, 20, 30, 60]
  @Published var refreshInterval = ServersModel.storedInterval()
+ @Published var cardStyle = ServersModel.storedCardStyle()
  @Published var backgroundCollecting = ServersModel.storedBackground()
 
  private var appActive = true
- private static func storedInterval() -> Int {
+ private static func storedCardStyle() -> ServerCardStyle {
+  guard let raw = UserDefaults.standard.string(forKey: "server.cardStyle"),
+        let style = ServerCardStyle(rawValue: raw) else { return .gauges }
+  return style
+ }
+ func setCardStyle(_ style: ServerCardStyle) {
+  guard style != cardStyle else { return }
+  cardStyle = style
+  UserDefaults.standard.set(style.rawValue, forKey: "server.cardStyle")
+ }
+ static func storedInterval() -> Int {
   let value = UserDefaults.standard.integer(forKey: "server.refreshInterval")
   return intervalChoices.contains(value) ? value : 30
  }
@@ -607,6 +646,19 @@ struct ServerPanel: View {
       }
      }
      .help("Интервал опроса SSH. При 5–30 с соединение не пересоздаётся: опрос идёт по одному keep-alive-каналу")
+     Menu {
+      ForEach(ServerCardStyle.allCases) { style in
+       Button {
+        model.setCardStyle(style)
+       } label: {
+        Text((model.cardStyle == style ? "✓ " : "   ") + style.title + " — " + style.hint)
+       }
+      }
+     } label: {
+      Label("Вид: " + model.cardStyle.title, systemImage: "square.grid.2x2")
+     }
+     .menuStyle(.borderlessButton).fixedSize()
+     .help("Вид карточки сервера. Выбор сохраняется и применяется к парку и к CSV.")
      ModeChip(title: "В фоне", systemImage: "arrow.triangle.2.circlepath", isOn: model.backgroundCollecting) {
       model.setBackgroundCollecting(!model.backgroundCollecting)
      }
@@ -673,7 +725,7 @@ private struct ServerWorkspace: View {
        Text("На связи: \(model.configs.filter { model.states[$0.id]?.current(now: now) != nil }.count) / \(model.configs.count)").font(.caption).foregroundStyle(.secondary)
       }
       ForEach(model.configs) { config in
-       ServerFleetRow(config: config, state: model.states[config.id] ?? ServerState(), geo: model.displayGeo(config), hardware: model.hardwareCache.snapshot(config), now: now, range: historyRange) {
+       ServerFleetCard(style: model.cardStyle, config: config, state: model.states[config.id] ?? ServerState(), geo: model.displayGeo(config), hardware: model.hardwareCache.snapshot(config), now: now, range: historyRange) {
         model.selectedServerID = config.id
        }
       }
@@ -787,6 +839,448 @@ private struct ServerFleetRow: View {
   let word = (count % 10 == 1 && count % 100 != 11) ? "ядро"
    : (([2, 3, 4].contains(count % 10) && ![12, 13, 14].contains(count % 100)) ? "ядра" : "ядер")
   return String(count) + " " + word
+ }
+}
+
+
+/// Показатели одной строки парка: один раз читаем замер и отдаём всем видам.
+private struct FleetMetrics {
+ let sample: ServerTelemetry?
+ let cpu: Double?
+ let memoryUsed: Double?, memoryTotal: Double?
+ let swapUsed: Double?, swapTotal: Double?
+ let diskUsed: Double?, diskTotal: Double?
+ let cores: Double?
+ let rx: Double?, tx: Double?
+ let peakRX: Double?, peakTX: Double?
+ init(state: ServerState, hardware: ServerTelemetry?, now: Double, range: ServerHistoryRange) {
+  let sample = state.current(now: now)
+  let interface = sample?.preferredInterface
+  self.sample = sample
+  cpu = sample?.cpuPercent
+  memoryUsed = sample?.memoryUsed
+  memoryTotal = sample?.memoryTotal ?? hardware?.memoryTotal
+  swapUsed = sample?.swapUsed
+  swapTotal = sample?.swapTotal
+  diskUsed = sample?.diskUsed
+  diskTotal = sample?.diskTotal ?? hardware?.diskTotal
+  cores = sample?.cpuCount ?? hardware?.cpuCount
+  rx = sample?.network.first(where: { $0.name == interface })?.rx
+  tx = sample?.network.first(where: { $0.name == interface })?.tx
+  let traffic = state.traffic(for: interface, in: range, now: now).compactMap { $0 }
+  peakRX = traffic.map { $0.received }.max()
+  peakTX = traffic.map { $0.sent }.max()
+ }
+}
+
+/// Заголовок карточки: имя, адрес со страной, давность ответа и статус.
+private struct FleetCardHeader: View {
+ let name: String
+ let address: String
+ let detail: String
+ let live: Bool
+ var body: some View {
+  HStack(spacing: 6) {
+   Circle().fill(live ? Color.green : Color.orange).frame(width: 7, height: 7)
+   Text(name).font(.subheadline.weight(.semibold)).lineLimit(1)
+   Text(address).font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1)
+   Spacer(minLength: 6)
+   Text(detail).font(.system(size: 9.5, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1)
+   Text(live ? "На связи" : "Нет данных")
+    .font(.caption2).foregroundStyle(live ? Color.green : Color.orange).lineLimit(1)
+   Image(systemName: "chevron.right").font(.system(size: 9)).foregroundStyle(.secondary)
+  }
+ }
+}
+
+private func fleetRateText(_ value: Double?) -> String {
+ guard let value, value.isFinite, value >= 0 else { return "Н/Д" }
+ let presentation = NetworkPresentation(value)
+ guard presentation.available else { return "Н/Д" }
+ return presentation.displayNumber + " " + (presentation.unit == "MiB" ? "М/с" : "К/с")
+}
+
+private func fleetPairText(_ used: Double?, _ total: Double?) -> String {
+ guard let used, let total, used.isFinite, total.isFinite, used >= 0, total > 0, used <= total else { return "Н/Д" }
+ return String(format: "%.1f/%.1fG", used / 1_073_741_824, total / 1_073_741_824)
+}
+
+private func fleetCoresText(_ count: Double?) -> String {
+ guard let raw = count, raw.isFinite, raw >= 1 else { return "ядра: Н/Д" }
+ let count = Int(raw.rounded())
+ let word = (count % 10 == 1 && count % 100 != 11) ? "ядро"
+  : (([2, 3, 4].contains(count % 10) && ![12, 13, 14].contains(count % 100)) ? "ядра" : "ядер")
+ return String(count) + " " + word
+}
+
+/// Плитка: название, крупное значение, объём и тонкая полоса заполнения.
+private struct FleetTile: View {
+ let title: String
+ let value: String
+ let detail: String
+ let fraction: Double?
+ let color: Color
+ var body: some View {
+  VStack(alignment: .leading, spacing: 1) {
+   Text(title).font(.system(size: 8.5, weight: .semibold)).foregroundStyle(.secondary).lineLimit(1)
+   Text(value).font(.system(size: 15, weight: .semibold, design: .rounded))
+    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+   Text(detail).font(.system(size: 8.5, design: .monospaced)).foregroundStyle(.secondary)
+    .lineLimit(1).minimumScaleFactor(0.7)
+   FleetBar(fraction: fraction, color: color)
+  }
+  .frame(width: 76, alignment: .leading)
+  .padding(.horizontal, 5).padding(.vertical, 4)
+  .background(InstrumentTheme.panel, in: RoundedRectangle(cornerRadius: 7))
+ }
+}
+
+private struct FleetBar: View {
+ let fraction: Double?
+ let color: Color
+ var body: some View {
+  GeometryReader { geometry in
+   ZStack(alignment: .leading) {
+    Capsule().fill(Color.white.opacity(0.07))
+    Capsule().fill(color)
+     .frame(width: max(1, geometry.size.width * min(1, max(0, fraction ?? 0))))
+   }
+  }.frame(height: 3)
+ }
+}
+
+/// Кольцо: доля заполнения и процент внутри — без стрелки и широкой дуги.
+private struct FleetRing: View {
+ let fraction: Double?
+ let value: String
+ let title: String
+ let detail: String
+ var body: some View {
+  VStack(spacing: 1) {
+   ZStack {
+    Circle().stroke(Color.white.opacity(0.08), lineWidth: 4)
+    Circle().trim(from: 0, to: min(1, max(0, fraction ?? 0)))
+     .stroke(InstrumentTheme.lime, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+     .rotationEffect(.degrees(-90))
+    Text(fraction == nil ? "—" : String(Int((fraction! * 100).rounded())))
+     .font(.system(size: 11, weight: .semibold, design: .rounded)).monospacedDigit()
+   }.frame(width: 38, height: 38)
+   Text(title).font(.system(size: 8.5, weight: .semibold)).foregroundStyle(.secondary).lineLimit(1)
+   Text(detail).font(.system(size: 8, design: .monospaced)).foregroundStyle(.secondary)
+    .lineLimit(1).minimumScaleFactor(0.7)
+  }.frame(width: 58)
+ }
+}
+
+/// Узкая дуга со контрастной стрелкой: значение под прибором крупным шрифтом.
+private struct FleetDial: View {
+ let fraction: Double?
+ let value: String
+ let title: String
+ let detail: String
+ let color: Color
+ var body: some View {
+  VStack(spacing: 0) {
+   Canvas { context, size in
+    let center = CGPoint(x: size.width / 2, y: size.height * 0.86)
+    let radius = min(size.width, size.height * 1.2) / 2 - 3
+    let start = Angle.degrees(200), end = Angle.degrees(340)
+    var base = Path()
+    base.addArc(center: center, radius: radius, startAngle: start, endAngle: end, clockwise: false)
+    context.stroke(base, with: .color(Color.white.opacity(0.10)), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+    let share = min(1, max(0, fraction ?? 0))
+    var filled = Path()
+    filled.addArc(center: center, radius: radius, startAngle: start,
+                  endAngle: Angle.degrees(200 + 140 * share), clockwise: false)
+    if share > 0.001 {
+     context.stroke(filled, with: .color(color), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+    }
+    // Стрелка: белая, толще дуги, с цветной осью — видна на тёмном фоне.
+    let angle = (200 + 140 * share) * Double.pi / 180
+    let tip = CGPoint(x: center.x + (radius - 5) * cos(angle), y: center.y + (radius - 5) * sin(angle))
+    let tail = CGPoint(x: center.x - 5 * cos(angle), y: center.y - 5 * sin(angle))
+    var needle = Path(); needle.move(to: tail); needle.addLine(to: tip)
+    context.stroke(needle, with: .color(Color(red: 0.95, green: 0.97, blue: 1.0)),
+                   style: StrokeStyle(lineWidth: 2.6, lineCap: .round))
+    context.fill(Path(ellipseIn: CGRect(x: center.x - 3, y: center.y - 3, width: 6, height: 6)), with: .color(color))
+   }.frame(height: 34)
+   Text(title).font(.system(size: 8.5, weight: .semibold)).foregroundStyle(.secondary).lineLimit(1)
+   Text(value).font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit().lineLimit(1)
+   Text(detail).font(.system(size: 8, design: .monospaced)).foregroundStyle(.secondary)
+    .lineLimit(1).minimumScaleFactor(0.7)
+  }.frame(width: 74)
+ }
+}
+
+/// Спарклайн для плотной строки: без осей и заголовка, только форма сигнала.
+private struct FleetSpark: View {
+ let values: [Double?]
+ let secondary: [Double?]
+ let color: Color
+ let secondColor: Color
+ var body: some View {
+  Canvas { context, size in
+   func line(_ series: [Double?], _ tint: Color) {
+    let points = series.enumerated().compactMap { index, raw -> CGPoint? in
+     guard let raw, raw.isFinite else { return nil }
+     let step = series.count > 1 ? size.width / CGFloat(series.count - 1) : size.width
+     return CGPoint(x: CGFloat(index) * step, y: size.height - CGFloat(min(1, max(0, raw))) * (size.height - 2) - 1)
+    }
+    guard points.count > 1 else { return }
+    var path = Path(); path.move(to: points[0])
+    for point in points.dropFirst() { path.addLine(to: point) }
+    context.stroke(path, with: .color(tint), style: StrokeStyle(lineWidth: 1.3, lineJoin: .round))
+   }
+   line(values, color)
+   line(secondary, secondColor)
+  }
+ }
+}
+
+/// Строка парка в выбранном виде. Данные и заголовок одинаковы, различается
+/// только раскладка, поэтому переключение вида не сбрасывает историю.
+private struct ServerFleetCard: View {
+ let style: ServerCardStyle
+ let config: ServerConfig
+ let state: ServerState
+ let geo: ServerGeo?
+ let hardware: ServerTelemetry?
+ let now: Double
+ let range: ServerHistoryRange
+ let open: () -> Void
+
+ var body: some View {
+  switch style {
+  case .gauges:
+   ServerFleetRow(config: config, state: state, geo: geo, hardware: hardware, now: now, range: range, open: open)
+  case .tiles:
+   FleetTilesRow(config: config, state: state, geo: geo, hardware: hardware, now: now, range: range, open: open)
+  case .rings:
+   FleetRingsRow(config: config, state: state, geo: geo, hardware: hardware, now: now, range: range, open: open)
+  case .rows:
+   FleetRowsRow(config: config, state: state, geo: geo, hardware: hardware, now: now, range: range, open: open)
+  case .needles:
+   FleetNeedlesRow(config: config, state: state, geo: geo, hardware: hardware, now: now, range: range, open: open)
+  case .chips:
+   FleetChipsRow(config: config, state: state, geo: geo, hardware: hardware, now: now, range: range, open: open)
+  }
+ }
+}
+
+private struct FleetTilesRow: View {
+ let config: ServerConfig
+ let state: ServerState
+ let geo: ServerGeo?
+ let hardware: ServerTelemetry?
+ let now: Double
+ let range: ServerHistoryRange
+ let open: () -> Void
+ var body: some View {
+  let m = FleetMetrics(state: state, hardware: hardware, now: now, range: range)
+  let sample = m.sample
+  Button(action: open) {
+   VStack(alignment: .leading, spacing: 5) {
+    FleetCardHeader(name: config.name, address: addressWithCountry(config.target + ":" + String(config.port), geo),
+                    detail: fleetStatusLine(state: state, now: now), live: sample != nil)
+    HStack(spacing: 6) {
+     FleetTile(title: "CPU", value: MetricPresentation.percent(m.cpu), detail: fleetCoresText(m.cores),
+               fraction: GaugeScale.fraction(m.cpu, maximum: 100), color: InstrumentTheme.lime)
+     FleetTile(title: "RAM", value: measuredPercent(m.memoryUsed, m.memoryTotal), detail: fleetPairText(m.memoryUsed, m.memoryTotal),
+               fraction: GaugeScale.fraction(m.memoryUsed, maximum: m.memoryTotal), color: InstrumentTheme.lime)
+     FleetTile(title: "SWAP", value: measuredPercent(m.swapUsed, m.swapTotal), detail: fleetPairText(m.swapUsed, m.swapTotal),
+               fraction: GaugeScale.fraction(m.swapUsed, maximum: m.swapTotal), color: InstrumentTheme.lime)
+     FleetTile(title: "Диск /", value: measuredPercent(m.diskUsed, m.diskTotal), detail: fleetPairText(m.diskUsed, m.diskTotal),
+               fraction: GaugeScale.fraction(m.diskUsed, maximum: m.diskTotal), color: InstrumentTheme.lime)
+     FleetTile(title: "Приём ↓", value: fleetRateText(m.rx), detail: "макс " + fleetRateText(m.peakRX),
+               fraction: nil, color: InstrumentTheme.lime)
+     FleetTile(title: "Отдача ↑", value: fleetRateText(m.tx), detail: "макс " + fleetRateText(m.peakTX),
+               fraction: nil, color: InstrumentTheme.cyan)
+     Spacer(minLength: 8)
+     ServerLoadActivity(state: state, sample: sample, now: now, range: range, compact: true)
+      .frame(maxWidth: .infinity).frame(height: 56)
+     ServerNetworkActivity(state: state, sample: sample, now: now, range: range, compact: true)
+      .frame(maxWidth: .infinity).frame(height: 56)
+    }
+   }.padding(7).frame(maxWidth: .infinity, alignment: .leading)
+    .background(.quaternary.opacity(0.25), in: RoundedRectangle(cornerRadius: 10))
+  }.buttonStyle(.plain)
+ }
+}
+
+private struct FleetRingsRow: View {
+ let config: ServerConfig
+ let state: ServerState
+ let geo: ServerGeo?
+ let hardware: ServerTelemetry?
+ let now: Double
+ let range: ServerHistoryRange
+ let open: () -> Void
+ var body: some View {
+  let m = FleetMetrics(state: state, hardware: hardware, now: now, range: range)
+  let sample = m.sample
+  Button(action: open) {
+   VStack(alignment: .leading, spacing: 5) {
+    FleetCardHeader(name: config.name, address: addressWithCountry(config.target + ":" + String(config.port), geo),
+                    detail: fleetStatusLine(state: state, now: now), live: sample != nil)
+    HStack(spacing: 6) {
+     FleetRing(fraction: GaugeScale.fraction(m.cpu, maximum: 100), value: MetricPresentation.percent(m.cpu),
+               title: "CPU", detail: fleetCoresText(m.cores))
+     FleetRing(fraction: GaugeScale.fraction(m.memoryUsed, maximum: m.memoryTotal), value: measuredPercent(m.memoryUsed, m.memoryTotal),
+               title: "RAM", detail: fleetPairText(m.memoryUsed, m.memoryTotal))
+     FleetRing(fraction: GaugeScale.fraction(m.swapUsed, maximum: m.swapTotal), value: measuredPercent(m.swapUsed, m.swapTotal),
+               title: "SWAP", detail: fleetPairText(m.swapUsed, m.swapTotal))
+     FleetRing(fraction: GaugeScale.fraction(m.diskUsed, maximum: m.diskTotal), value: measuredPercent(m.diskUsed, m.diskTotal),
+               title: "Диск /", detail: fleetPairText(m.diskUsed, m.diskTotal))
+     VStack(spacing: 1) {
+      Text("↓" + fleetRateText(m.rx)).font(.system(size: 11, weight: .semibold, design: .rounded))
+       .foregroundStyle(InstrumentTheme.lime).lineLimit(1)
+      Text("↑" + fleetRateText(m.tx)).font(.system(size: 11, weight: .semibold, design: .rounded))
+       .foregroundStyle(InstrumentTheme.cyan).lineLimit(1)
+      Text("макс " + fleetRateText(m.peakRX) + " / " + fleetRateText(m.peakTX))
+       .font(.system(size: 8, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1)
+     }.frame(width: 96)
+     Spacer(minLength: 8)
+     ServerLoadActivity(state: state, sample: sample, now: now, range: range, compact: true)
+      .frame(maxWidth: .infinity).frame(height: 58)
+     ServerNetworkActivity(state: state, sample: sample, now: now, range: range, compact: true)
+      .frame(maxWidth: .infinity).frame(height: 58)
+    }
+   }.padding(7).frame(maxWidth: .infinity, alignment: .leading)
+    .background(.quaternary.opacity(0.25), in: RoundedRectangle(cornerRadius: 10))
+  }.buttonStyle(.plain)
+ }
+}
+
+private struct FleetRowsRow: View {
+ let config: ServerConfig
+ let state: ServerState
+ let geo: ServerGeo?
+ let hardware: ServerTelemetry?
+ let now: Double
+ let range: ServerHistoryRange
+ let open: () -> Void
+ var body: some View {
+  let m = FleetMetrics(state: state, hardware: hardware, now: now, range: range)
+  let sample = m.sample
+  let readings = state.load(in: range, now: now)
+  let cpuSeries = readings.map { $0?.percent }
+  let memorySeries = readings.map { $0?.memory }
+  let traffic = state.traffic(for: sample?.preferredInterface, in: range, now: now)
+  let peak = max(65_536, (traffic.compactMap { $0?.received } + traffic.compactMap { $0?.sent }).max() ?? 0)
+  let rxSeries = traffic.map { $0.map { $0.received / peak } }
+  let txSeries = traffic.map { $0.map { $0.sent / peak } }
+  Button(action: open) {
+   HStack(spacing: 10) {
+    Circle().fill(sample != nil ? Color.green : Color.orange).frame(width: 7, height: 7)
+    Text(config.name).font(.subheadline.weight(.semibold)).lineLimit(1).frame(width: 150, alignment: .leading)
+    Text(addressWithCountry(config.target + ":" + String(config.port), geo))
+     .font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1).frame(width: 170, alignment: .leading)
+    FleetColumn(title: "CPU", value: MetricPresentation.percent(m.cpu), fraction: GaugeScale.fraction(m.cpu, maximum: 100))
+    FleetColumn(title: "RAM", value: measuredPercent(m.memoryUsed, m.memoryTotal), fraction: GaugeScale.fraction(m.memoryUsed, maximum: m.memoryTotal))
+    FleetColumn(title: "SWAP", value: measuredPercent(m.swapUsed, m.swapTotal), fraction: GaugeScale.fraction(m.swapUsed, maximum: m.swapTotal))
+    FleetColumn(title: "Диск", value: measuredPercent(m.diskUsed, m.diskTotal), fraction: GaugeScale.fraction(m.diskUsed, maximum: m.diskTotal))
+    FleetColumn(title: "Сеть ↓↑", value: fleetRateText(m.rx) + " / " + fleetRateText(m.tx), fraction: nil)
+    FleetSpark(values: cpuSeries, secondary: memorySeries, color: InstrumentTheme.lime, secondColor: InstrumentTheme.amber)
+     .frame(width: 120, height: 22)
+    FleetSpark(values: rxSeries, secondary: txSeries, color: InstrumentTheme.lime, secondColor: InstrumentTheme.cyan)
+     .frame(width: 120, height: 22)
+    Text(fleetStatusLine(state: state, now: now)).font(.system(size: 9, design: .monospaced))
+     .foregroundStyle(.secondary).lineLimit(1).frame(width: 150, alignment: .trailing)
+   }.padding(.horizontal, 8).padding(.vertical, 5).frame(maxWidth: .infinity, alignment: .leading)
+    .background(.quaternary.opacity(0.22), in: RoundedRectangle(cornerRadius: 8))
+  }.buttonStyle(.plain)
+ }
+}
+
+private struct FleetColumn: View {
+ let title: String
+ let value: String
+ let fraction: Double?
+ var body: some View {
+  VStack(alignment: .leading, spacing: 1) {
+   Text(title).font(.system(size: 8.5, weight: .semibold)).foregroundStyle(.secondary).lineLimit(1)
+   Text(value).font(.system(size: 12.5, weight: .semibold, design: .rounded))
+    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+   FleetBar(fraction: fraction, color: InstrumentTheme.lime)
+  }.frame(width: 78, alignment: .leading)
+ }
+}
+
+private struct FleetNeedlesRow: View {
+ let config: ServerConfig
+ let state: ServerState
+ let geo: ServerGeo?
+ let hardware: ServerTelemetry?
+ let now: Double
+ let range: ServerHistoryRange
+ let open: () -> Void
+ var body: some View {
+  let m = FleetMetrics(state: state, hardware: hardware, now: now, range: range)
+  let sample = m.sample
+  let trafficMax = max(65_536, (m.peakRX ?? 0))
+  Button(action: open) {
+   VStack(alignment: .leading, spacing: 5) {
+    FleetCardHeader(name: config.name, address: addressWithCountry(config.target + ":" + String(config.port), geo),
+                    detail: fleetStatusLine(state: state, now: now), live: sample != nil)
+    HStack(spacing: 6) {
+     FleetDial(fraction: GaugeScale.fraction(m.cpu, maximum: 100), value: MetricPresentation.percent(m.cpu),
+               title: "CPU", detail: fleetCoresText(m.cores), color: InstrumentTheme.lime)
+     FleetDial(fraction: GaugeScale.fraction(m.memoryUsed, maximum: m.memoryTotal), value: measuredPercent(m.memoryUsed, m.memoryTotal),
+               title: "RAM", detail: fleetPairText(m.memoryUsed, m.memoryTotal), color: InstrumentTheme.lime)
+     FleetDial(fraction: GaugeScale.fraction(m.swapUsed, maximum: m.swapTotal), value: measuredPercent(m.swapUsed, m.swapTotal),
+               title: "SWAP", detail: fleetPairText(m.swapUsed, m.swapTotal), color: InstrumentTheme.lime)
+     FleetDial(fraction: GaugeScale.fraction(m.diskUsed, maximum: m.diskTotal), value: measuredPercent(m.diskUsed, m.diskTotal),
+               title: "Диск /", detail: fleetPairText(m.diskUsed, m.diskTotal), color: InstrumentTheme.lime)
+     FleetDial(fraction: GaugeScale.fraction(m.rx, maximum: trafficMax), value: fleetRateText(m.rx),
+               title: "Приём ↓", detail: "макс " + fleetRateText(m.peakRX), color: InstrumentTheme.lime)
+     FleetDial(fraction: GaugeScale.fraction(m.tx, maximum: trafficMax), value: fleetRateText(m.tx),
+               title: "Отдача ↑", detail: "макс " + fleetRateText(m.peakTX), color: InstrumentTheme.cyan)
+     Spacer(minLength: 8)
+     ServerLoadActivity(state: state, sample: sample, now: now, range: range, compact: true)
+      .frame(maxWidth: .infinity).frame(height: 62)
+     ServerNetworkActivity(state: state, sample: sample, now: now, range: range, compact: true)
+      .frame(maxWidth: .infinity).frame(height: 62)
+    }
+   }.padding(7).frame(maxWidth: .infinity, alignment: .leading)
+    .background(.quaternary.opacity(0.25), in: RoundedRectangle(cornerRadius: 10))
+  }.buttonStyle(.plain)
+ }
+}
+
+private struct FleetChipsRow: View {
+ let config: ServerConfig
+ let state: ServerState
+ let geo: ServerGeo?
+ let hardware: ServerTelemetry?
+ let now: Double
+ let range: ServerHistoryRange
+ let open: () -> Void
+ var body: some View {
+  let m = FleetMetrics(state: state, hardware: hardware, now: now, range: range)
+  let sample = m.sample
+  Button(action: open) {
+   VStack(alignment: .leading, spacing: 5) {
+    FleetCardHeader(name: config.name, address: addressWithCountry(config.target + ":" + String(config.port), geo),
+                    detail: fleetStatusLine(state: state, now: now), live: sample != nil)
+    HStack(spacing: 6) {
+     FleetTile(title: "CPU", value: MetricPresentation.percent(m.cpu), detail: fleetCoresText(m.cores),
+               fraction: GaugeScale.fraction(m.cpu, maximum: 100), color: InstrumentTheme.lime)
+     FleetTile(title: "Память", value: measuredPercent(m.memoryUsed, m.memoryTotal), detail: fleetPairText(m.memoryUsed, m.memoryTotal),
+               fraction: GaugeScale.fraction(m.memoryUsed, maximum: m.memoryTotal), color: InstrumentTheme.amber)
+     FleetTile(title: "Диск /", value: measuredPercent(m.diskUsed, m.diskTotal), detail: fleetPairText(m.diskUsed, m.diskTotal),
+               fraction: GaugeScale.fraction(m.diskUsed, maximum: m.diskTotal), color: InstrumentTheme.lime)
+     FleetTile(title: "Сеть ↓↑", value: fleetRateText(m.rx) + " / " + fleetRateText(m.tx),
+               detail: "макс " + fleetRateText(m.peakRX) + " / " + fleetRateText(m.peakTX),
+               fraction: nil, color: InstrumentTheme.cyan)
+     Spacer(minLength: 8)
+     ServerLoadActivity(state: state, sample: sample, now: now, range: range, compact: true)
+      .frame(maxWidth: .infinity).frame(height: 60)
+     ServerNetworkActivity(state: state, sample: sample, now: now, range: range, compact: true)
+      .frame(maxWidth: .infinity).frame(height: 60)
+    }
+   }.padding(7).frame(maxWidth: .infinity, alignment: .leading)
+    .background(.quaternary.opacity(0.25), in: RoundedRectangle(cornerRadius: 10))
+  }.buttonStyle(.plain)
  }
 }
 
