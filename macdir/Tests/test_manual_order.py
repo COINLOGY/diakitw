@@ -67,7 +67,7 @@ print('шесть видов карточки: связка на месте')
 
 # ---- Опрос: сервер не должен застревать в «в полёте» ----
 assert panel.count('inFlight.remove(config.id)') == 2, 'снятие флага и в guard, и после замера'
-assert panel.count('hardwareInFlight.remove(config.id)') == 2
+assert panel.count('hardwareInFlight.remove(config.id)') == 2, 'выход по удалённой записи и обычный'
 assert panel.count('guard generations[config.id] == generation else {') == 2, 'оба запроса проверяют поколение'
 for block in panel.split('guard generations[config.id] == generation else {')[1:]:
     head = block.split('return', 1)[0]

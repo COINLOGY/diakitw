@@ -387,7 +387,9 @@ enum ServerCardStyle: String, CaseIterable, Identifiable {
     }.value
     guard generations[config.id] == generation else {
      requests[config.id]?.removeAll { $0 === cancellation }
-     hardwareInFlight.remove(config.id)
+     // Флаг снимаем только у удалённой записи: у изменённой может уже идти
+     // свой запрос, и чужое завершение не должно его «разоружать».
+     if generations[config.id] == nil { hardwareInFlight.remove(config.id) }
      return
     }
     requests[config.id]?.removeAll { $0 === cancellation }
@@ -407,7 +409,7 @@ enum ServerCardStyle: String, CaseIterable, Identifiable {
     }.value
     guard generations[config.id] == generation else {
      requests[config.id]?.removeAll { $0 === cancellation }
-     inFlight.remove(config.id)
+     if generations[config.id] == nil { inFlight.remove(config.id) }
      return
     }
     requests[config.id]?.removeAll { $0 === cancellation }
