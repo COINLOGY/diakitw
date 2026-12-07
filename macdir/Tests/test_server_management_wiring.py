@@ -10,7 +10,10 @@ class ManagementWiring(unittest.TestCase):
             self.assertIn(text, SOURCE)
 
     def test_stale_completions_are_guarded_before_publish(self):
-        self.assertEqual(SOURCE.count('guard generations[config.id] == generation else { return }'), 2)
+        # Проверка до публикации обязательна в обоих запросах; тело выхода
+        # снимает флаг опроса у удалённой записи (поведение — в model-проверке).
+        self.assertEqual(SOURCE.count('guard generations[config.id] == generation else {'), 2)
+        self.assertEqual(SOURCE.count('if generations[config.id] == nil {'), 2)
         self.assertIn('guard visible != value else { return }', SOURCE)
         self.assertIn('private var snapshot: ServerConfigStore.Snapshot?', SOURCE)
 
