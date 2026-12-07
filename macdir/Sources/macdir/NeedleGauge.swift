@@ -30,10 +30,7 @@ struct InstrumentNeedle: Shape {
  var fraction: Double
  var gutter: Double = 44
  var needleBase: Double = 16
- /// Узкая дуга и крупная белая стрелка: так прибор читается в маленькой
- /// карточке, где широкая сегментная шкала сливается в пятно.
- var thinArc = false
- var animatableData: Double {
+  var animatableData: Double {
   get { fraction }
   set { fraction = newValue }
  }
@@ -60,6 +57,9 @@ struct NeedleGauge: View {
  /// and the needle hub so the radius stays large enough to draw a needle.
  var gutter: Double = 44
  var needleBase: Double = 16
+ /// Узкая дуга и крупная белая стрелка: в маленькой карточке парка широкая
+ /// сегментная шкала сливается в пятно и стрелка теряется.
+ var thinArc = false
  private var labels: [String] {
   if let tickLabels { return tickLabels }
   if neutral { return ["0", "5", String(upperLabel.split(separator: " ").first ?? "10")] }

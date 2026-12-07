@@ -819,10 +819,13 @@ private struct ServerFleetRow: View {
  }
  private func fleetGauge(_ title: String, _ value: String, _ fraction: Double?, side: CGFloat,
                          direction: Color? = nil, detail: String? = nil) -> some View {
-  VStack(spacing: 0) {
-   NeedleGauge(fraction: fraction, neutral: direction != nil, tickLabels: [],
-               directionColor: direction ?? InstrumentTheme.lime, gutter: 8, needleBase: 8, thinArc: true)
-    .frame(height: side * 0.46)
+  // Разложено на части: одной строкой компилятор не выводит тип за разумное время.
+  let dial = NeedleGauge(fraction: fraction, neutral: direction != nil, tickLabels: [],
+                         directionColor: direction ?? InstrumentTheme.lime,
+                         gutter: 8, needleBase: 8, thinArc: true)
+   .frame(height: side * 0.46)
+  return VStack(spacing: 0) {
+   dial
    Text(title).font(.system(size: 9, weight: .semibold)).foregroundStyle(.secondary).lineLimit(1)
    Text(value).font(.system(size: direction == nil ? 13 : 11, weight: .semibold, design: .rounded))
     .monospacedDigit().lineLimit(1).minimumScaleFactor(0.65)
