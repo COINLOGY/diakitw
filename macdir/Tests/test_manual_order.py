@@ -62,5 +62,15 @@ assert '.help("Вид карточки сервера: приборы, плит�
 sw = panel[panel.index('private struct ServerFleetCard: View'):panel.index('private struct FleetTilesRow: View')]
 for renderer in ['ServerFleetRow(', 'FleetTilesRow(', 'FleetRingsRow(', 'FleetRowsRow(', 'FleetNeedlesRow(', 'FleetChipsRow(']:
     assert renderer in sw, renderer
-assert 'ServerFleetCard(style: model.cardStyle, config: config' in panel, 'список рисует выбранный вид'
+assert 'ServerFleetCard(style: model.cardStyle, busy: model.inFlight.contains(config.id), config: config' in panel, 'список рисует выбранный вид'
 print('шесть видов карточки: связка на месте')
+
+# ---- Опрос: сервер не должен застревать в «в полёте» ----
+assert panel.count('inFlight.remove(config.id)') == 2, 'снятие флага и в guard, и после замера'
+assert panel.count('hardwareInFlight.remove(config.id)') == 2
+assert panel.count('guard generations[config.id] == generation else {') == 2, 'оба запроса проверяют поколение'
+for block in panel.split('guard generations[config.id] == generation else {')[1:]:
+    head = block.split('return', 1)[0]
+    assert 'removeAll' in head and ('inFlight.remove' in head or 'hardwareInFlight.remove' in head), \
+        'выход по изменившейся записи обязан снимать флаг опроса'
+print('опрос: флаги снимаются на всех выходах')

@@ -385,7 +385,11 @@ enum ServerCardStyle: String, CaseIterable, Identifiable {
      do { return ServerSampler.sample(config, probe: try ServerSampler.bundledProbe(), specs: true, controlPath: controlPath, cancellation: cancellation) }
      catch { return .failure(.probe) }
     }.value
-    guard generations[config.id] == generation else { return }
+    guard generations[config.id] == generation else {
+     requests[config.id]?.removeAll { $0 === cancellation }
+     hardwareInFlight.remove(config.id)
+     return
+    }
     requests[config.id]?.removeAll { $0 === cancellation }
     hardwareCache.record(config, sample: try? result.get(), now: Date().timeIntervalSince1970)
     hardwareInFlight.remove(config.id)
@@ -401,7 +405,11 @@ enum ServerCardStyle: String, CaseIterable, Identifiable {
      do { return ServerSampler.sample(config, probe: try ServerSampler.bundledProbe(), controlPath: controlPath, cancellation: cancellation) }
      catch { return .failure(.probe) }
     }.value
-    guard generations[config.id] == generation else { return }
+    guard generations[config.id] == generation else {
+     requests[config.id]?.removeAll { $0 === cancellation }
+     inFlight.remove(config.id)
+     return
+    }
     requests[config.id]?.removeAll { $0 === cancellation }
     var state = states[config.id] ?? ServerState(); state.accept(result); states[config.id] = state
     inFlight.remove(config.id)
@@ -727,7 +735,7 @@ private struct ServerWorkspace: View {
        Text("На связи: \(model.configs.filter { model.states[$0.id]?.current(now: now) != nil }.count) / \(model.configs.count)").font(.caption).foregroundStyle(.secondary)
       }
       ForEach(model.configs) { config in
-       ServerFleetCard(style: model.cardStyle, config: config, state: model.states[config.id] ?? ServerState(), geo: model.displayGeo(config), hardware: model.hardwareCache.snapshot(config), now: now, range: historyRange) {
+       ServerFleetCard(style: model.cardStyle, busy: model.inFlight.contains(config.id), config: config, state: model.states[config.id] ?? ServerState(), geo: model.displayGeo(config), hardware: model.hardwareCache.snapshot(config), now: now, range: historyRange) {
         model.selectedServerID = config.id
        }
       }
@@ -813,7 +821,7 @@ private struct ServerFleetRow: View {
                          direction: Color? = nil, detail: String? = nil) -> some View {
   VStack(spacing: 0) {
    NeedleGauge(fraction: fraction, neutral: direction != nil, tickLabels: [],
-               directionColor: direction ?? InstrumentTheme.lime, gutter: 8, needleBase: 8)
+               directionColor: direction ?? InstrumentTheme.lime, gutter: 8, needleBase: 8, thinArc: true)
     .frame(height: side * 0.46)
    Text(title).font(.system(size: 9, weight: .semibold)).foregroundStyle(.secondary).lineLimit(1)
    Text(value).font(.system(size: direction == nil ? 13 : 11, weight: .semibold, design: .rounded))
@@ -1043,6 +1051,8 @@ private struct FleetSpark: View {
 /// только раскладка, поэтому переключение вида не сбрасывает историю.
 private struct ServerFleetCard: View {
  let style: ServerCardStyle
+ /// Идёт запрос по этому серверу: видно, какие строки реально обновляются.
+ let busy: Bool
  let config: ServerConfig
  let state: ServerState
  let geo: ServerGeo?
@@ -1052,6 +1062,15 @@ private struct ServerFleetCard: View {
  let open: () -> Void
 
  var body: some View {
+  card.overlay(alignment: .topTrailing) {
+   if busy {
+    ProgressView().controlSize(.mini).scaleEffect(0.7, anchor: .topTrailing)
+     .padding(.top, 5).padding(.trailing, 6)
+     .accessibilityLabel("Идёт опрос сервера")
+   }
+  }
+ }
+ @ViewBuilder private var card: some View {
   switch style {
   case .gauges:
    ServerFleetRow(config: config, state: state, geo: geo, hardware: hardware, now: now, range: range, open: open)

@@ -12,7 +12,7 @@ class FleetCompactLayout(unittest.TestCase):
         self.assertIn('let side = min(', row)
         self.assertIn('.frame(width: side, height: side)', row)
         self.assertIn('NeedleGauge(fraction: fraction, neutral: direction != nil, tickLabels: [],', row)
-        self.assertIn('directionColor: direction ?? InstrumentTheme.lime, gutter: 8, needleBase: 8)', row)
+        self.assertIn('directionColor: direction ?? InstrumentTheme.lime, gutter: 8, needleBase: 8, thinArc: true)', row)
         # Compact cards must shrink the label gutter, otherwise `height - 44`
         # collapses the radius and the needle is not drawn at all.
         face = (root / 'Sources/macdir/NeedleGauge.swift').read_text()

@@ -30,6 +30,9 @@ struct InstrumentNeedle: Shape {
  var fraction: Double
  var gutter: Double = 44
  var needleBase: Double = 16
+ /// Узкая дуга и крупная белая стрелка: так прибор читается в маленькой
+ /// карточке, где широкая сегментная шкала сливается в пятно.
+ var thinArc = false
  var animatableData: Double {
   get { fraction }
   set { fraction = newValue }
@@ -73,6 +76,33 @@ struct NeedleGauge: View {
    let center = geometry.center
    ZStack(alignment: .topLeading) {
     Canvas { context, _ in
+     if thinArc {
+      var base = Path()
+      base.addArc(center: center, radius: radius,
+                  startAngle: .degrees(GaugeScale.angle(fraction: 0)),
+                  endAngle: .degrees(GaugeScale.angle(fraction: 1)), clockwise: false)
+      context.stroke(base, with: .color(color(0).opacity(fraction == nil ? 0.14 : 0.16)),
+                     style: StrokeStyle(lineWidth: 3, lineCap: .round))
+      if let fraction, fraction.isFinite, (0...1).contains(fraction) {
+       var filled = Path()
+       filled.addArc(center: center, radius: radius,
+                     startAngle: .degrees(GaugeScale.angle(fraction: 0)),
+                     endAngle: .degrees(GaugeScale.angle(fraction: fraction)), clockwise: false)
+       context.stroke(filled, with: .color(color(fraction)),
+                      style: StrokeStyle(lineWidth: 3, lineCap: .round))
+       // Стрелка рисуется в том же Canvas: белая и толще дуги, видна всегда.
+       let angle = GaugeScale.angle(fraction: fraction) * .pi / 180
+       var needle = Path()
+       needle.move(to: CGPoint(x: center.x - cos(angle) * 6, y: center.y - sin(angle) * 6))
+       needle.addLine(to: CGPoint(x: center.x + cos(angle) * (radius - 3),
+                                  y: center.y + sin(angle) * (radius - 3)))
+       context.stroke(needle, with: .color(Color(red: 0.96, green: 0.98, blue: 1.0)),
+                      style: StrokeStyle(lineWidth: 3, lineCap: .round))
+       context.fill(Path(ellipseIn: CGRect(x: center.x - 3.6, y: center.y - 3.6, width: 7.2, height: 7.2)),
+                    with: .color(color(fraction)))
+      }
+      return
+     }
      for i in 0..<40 {
       let f = Double(i) / 40
       var arc = Path()
@@ -88,7 +118,7 @@ struct NeedleGauge: View {
       context.stroke(tick, with: .color(.primary.opacity(i % 5 == 0 ? 0.85 : 0.5)), lineWidth: i % 5 == 0 ? 1.5 : 1)
      }
     }
-    if let fraction, fraction.isFinite, (0...1).contains(fraction) {
+    if !thinArc, let fraction, fraction.isFinite, (0...1).contains(fraction) {
      InstrumentNeedle(fraction: fraction, gutter: gutter, needleBase: needleBase).fill(color(fraction))
       .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: fraction)
      Circle().fill(Color(red: 0.078, green: 0.102, blue: 0.129))
