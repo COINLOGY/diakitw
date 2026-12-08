@@ -30,6 +30,7 @@ assert 'prefix >= 16, prefix <= 30' in scan, 'сеть без соседей н�
 # Диагностика: без чисел «0 устройств» не объяснить.
 for field in ['public var probed: Int', 'public var arpEntries: Int', 'public var denied: Bool']:
     assert field in scan, field
+assert scan.index('public struct LANScanReport') < scan.index('public enum LANScan'), 'отчёт объявлен вне перечисления'
 assert 'defaultGateway()' in scan and 'portOpen(gateway' in scan, 'шлюз показан системе для разрешения'
 assert 'macOS не разрешил доступ к локальной сети' in panel, 'подсказка про разрешение в интерфейсе'
 

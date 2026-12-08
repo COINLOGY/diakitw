@@ -36,7 +36,25 @@ public struct LANInterface: Identifiable, Hashable {
  public var subtitle: String { name + " · " + address + "/" + String(prefix) }
 }
 
-/// Сканирование локальной сети из самого приложения: без сервера, без root.
+/// Итог прохода: сами устройства и то, по какой сети шёл поиск. Без этих
+/// чисел «0 устройств» ничего не объясняет.
+public struct LANScanReport {
+ public init(devices: [LANDevice], interface: String, subnet: String, probed: Int,
+             arpEntries: Int, denied: Bool, elapsed: Double) {
+  self.devices = devices; self.interface = interface; self.subnet = subnet
+  self.probed = probed; self.arpEntries = arpEntries
+  self.denied = denied; self.elapsed = elapsed
+ }
+ public var devices: [LANDevice]
+ public var interface: String
+ public var subnet: String
+ public var probed: Int
+ public var arpEntries: Int
+ public var denied: Bool
+ public var elapsed: Double
+}
+
+ /// Сканирование локальной сети из самого приложения: без сервера, без root.
 /// Присутствие определяется по таблице ARP после короткого UDP-опроса каждого
 /// адреса: ядро само разрешает MAC. Имена — обратный DNS, порты — TCP-проба.
 public enum LANScan {
@@ -253,25 +271,7 @@ public enum LANScan {
   return table[prefix]
  }
 
-/// Итог прохода: сами устройства и то, по какой сети шёл поиск. Без этих
-/// чисел «0 устройств» ничего не объясняет.
-public struct LANScanReport {
- public init(devices: [LANDevice], interface: String, subnet: String, probed: Int,
-             arpEntries: Int, denied: Bool, elapsed: Double) {
-  self.devices = devices; self.interface = interface; self.subnet = subnet
-  self.probed = probed; self.arpEntries = arpEntries
-  self.denied = denied; self.elapsed = elapsed
- }
- public var devices: [LANDevice]
- public var interface: String
- public var subnet: String
- public var probed: Int
- public var arpEntries: Int
- public var denied: Bool
- public var elapsed: Double
-}
-
- /// Полный проход: интерфейс → опрос → ARP → имена → порты.
+/// Полный проход: интерфейс → опрос → ARP → имена → порты.
  public static func scan(interface name: String? = nil,
                          progress: @escaping (String) -> Void = { _ in }) async -> LANScanReport {
   let started = Date()

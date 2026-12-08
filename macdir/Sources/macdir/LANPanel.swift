@@ -1,4 +1,5 @@
 import SwiftUI
+import Foundation
 import MacdirCore
 
 /// Состояние раздела «Устройства в сети». Скан идёт в самом приложении:
