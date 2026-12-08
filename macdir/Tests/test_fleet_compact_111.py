@@ -23,6 +23,7 @@ class FleetCompactLayout(unittest.TestCase):
         self.assertIn('color(f).opacity(fraction == nil ? 0.22 : 0.9)', thin)
         self.assertIn('style: StrokeStyle(lineWidth: 4.5, lineCap: .round)', thin)
         self.assertIn('Color(red: 0.04, green: 0.07, blue: 0.11)', thin)
+        self.assertIn('} else if !thinArc {', face, 'подпись «Н/Д» не должна рисоваться поверх компактной шкалы')
         # Compact cards must shrink the label gutter, otherwise `height - 44`
         # collapses the radius and the needle is not drawn at all.
         face = (root / 'Sources/macdir/NeedleGauge.swift').read_text()

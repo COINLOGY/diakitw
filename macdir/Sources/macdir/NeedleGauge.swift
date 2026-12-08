@@ -126,7 +126,9 @@ struct NeedleGauge: View {
      Circle().fill(Color(red: 0.078, green: 0.102, blue: 0.129))
       .overlay(Circle().strokeBorder(color(fraction), lineWidth: 1.5))
       .frame(width: 8, height: 8).position(center)
-    } else {
+    } else if !thinArc {
+     // В компактном режиме стрелка своя: подпись «Н/Д» здесь не нужна и
+     // раньше рисовалась поверх шкалы.
      Text("Н/Д").font(.caption).foregroundStyle(.secondary).position(x: center.x, y: center.y - 18)
     }
     if labels.count == 3 { ForEach(0..<3) { i in
