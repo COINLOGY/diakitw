@@ -77,29 +77,31 @@ struct NeedleGauge: View {
    ZStack(alignment: .topLeading) {
     Canvas { context, _ in
      if thinArc {
-      var base = Path()
-      base.addArc(center: center, radius: radius,
-                  startAngle: .degrees(GaugeScale.angle(fraction: 0)),
-                  endAngle: .degrees(GaugeScale.angle(fraction: 1)), clockwise: false)
-      context.stroke(base, with: .color(color(0).opacity(fraction == nil ? 0.14 : 0.16)),
-                     style: StrokeStyle(lineWidth: 3, lineCap: .round))
+      // Шкала раскрашена по диапазонам, как в прежних приборах: зелёный — норма,
+      // синий — внимание, красный — перегруз. Дуга 6 pt без делений, стрелка
+      // крупная и того же цвета, но с тёмной подложкой, чтобы не сливаться.
+      for i in 0..<40 {
+       let f = Double(i) / 40
+       var arc = Path()
+       arc.addArc(center: center, radius: radius,
+                  startAngle: .degrees(GaugeScale.angle(fraction: f)),
+                  endAngle: .degrees(GaugeScale.angle(fraction: f + 0.021)), clockwise: false)
+       context.stroke(arc, with: .color(color(f).opacity(fraction == nil ? 0.22 : 0.9)),
+                      style: StrokeStyle(lineWidth: 6, lineCap: .butt))
+      }
       if let fraction, fraction.isFinite, (0...1).contains(fraction) {
-       var filled = Path()
-       filled.addArc(center: center, radius: radius,
-                     startAngle: .degrees(GaugeScale.angle(fraction: 0)),
-                     endAngle: .degrees(GaugeScale.angle(fraction: fraction)), clockwise: false)
-       context.stroke(filled, with: .color(color(fraction)),
-                      style: StrokeStyle(lineWidth: 3, lineCap: .round))
-       // Стрелка рисуется в том же Canvas: белая и толще дуги, видна всегда.
        let angle = GaugeScale.angle(fraction: fraction) * .pi / 180
        var needle = Path()
-       needle.move(to: CGPoint(x: center.x - cos(angle) * 6, y: center.y - sin(angle) * 6))
-       needle.addLine(to: CGPoint(x: center.x + cos(angle) * (radius - 3),
-                                  y: center.y + sin(angle) * (radius - 3)))
-       context.stroke(needle, with: .color(Color(red: 0.96, green: 0.98, blue: 1.0)),
-                      style: StrokeStyle(lineWidth: 3, lineCap: .round))
-       context.fill(Path(ellipseIn: CGRect(x: center.x - 3.6, y: center.y - 3.6, width: 7.2, height: 7.2)),
-                    with: .color(color(fraction)))
+       needle.move(to: CGPoint(x: center.x - cos(angle) * 7, y: center.y - sin(angle) * 7))
+       needle.addLine(to: CGPoint(x: center.x + cos(angle) * (radius - 2),
+                                  y: center.y + sin(angle) * (radius - 2)))
+       context.stroke(needle, with: .color(Color(red: 0.04, green: 0.07, blue: 0.11)),
+                      style: StrokeStyle(lineWidth: 6.4, lineCap: .round))
+       context.stroke(needle, with: .color(color(fraction)),
+                      style: StrokeStyle(lineWidth: 4.5, lineCap: .round))
+       let hub = Path(ellipseIn: CGRect(x: center.x - 5, y: center.y - 5, width: 10, height: 10))
+       context.fill(hub, with: .color(color(fraction)))
+       context.stroke(hub, with: .color(Color(red: 0.04, green: 0.07, blue: 0.11)), lineWidth: 1.2)
       }
       return
      }

@@ -14,6 +14,15 @@ class FleetCompactLayout(unittest.TestCase):
         self.assertIn('NeedleGauge(fraction: fraction, neutral: direction != nil, tickLabels: [],', row)
         self.assertIn('directionColor: direction ?? InstrumentTheme.lime,', row)
         self.assertIn('gutter: 8, needleBase: 8, thinArc: true)', row)
+        # Компактный прибор: дуга 6 pt, раскраска по диапазонам и крупная
+        # стрелка того же диапазона с тёмной подложкой — как в прежних версиях.
+        face = (root / 'Sources/macdir/NeedleGauge.swift').read_text()
+        start = face.index('if thinArc {')
+        thin = face[start:face.index('return', start)]
+        self.assertIn('lineWidth: 6, lineCap: .butt)', thin)
+        self.assertIn('color(f).opacity(fraction == nil ? 0.22 : 0.9)', thin)
+        self.assertIn('style: StrokeStyle(lineWidth: 4.5, lineCap: .round)', thin)
+        self.assertIn('Color(red: 0.04, green: 0.07, blue: 0.11)', thin)
         # Compact cards must shrink the label gutter, otherwise `height - 44`
         # collapses the radius and the needle is not drawn at all.
         face = (root / 'Sources/macdir/NeedleGauge.swift').read_text()
