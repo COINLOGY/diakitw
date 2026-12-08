@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 import Foundation
 import MacdirCore
 
@@ -15,6 +16,7 @@ import MacdirCore
  @Published var scanning = false
  @Published var lastScan: Double?
  @Published var report: LANScanReport?
+ @Published var access = ""
  @Published var autoRefresh = UserDefaults.standard.bool(forKey: "lan.autoRefresh")
  private var timer: Task<Void, Never>?
 
@@ -36,6 +38,18 @@ import MacdirCore
    if result.count == 8 { break }
   }
   return result
+ }
+ func checkAccess() {
+  access = "проверяю…"
+  Task { [weak self] in
+   let line = await Task.detached { LANScan.accessCheck() }.value
+   await MainActor.run { self?.access = line }
+  }
+ }
+ /// Системная панель «Локальная сеть» — там включается доступ для diakitw.
+ func openPrivacySettings() {
+  guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork") else { return }
+  NSWorkspace.shared.open(url)
  }
  func setPortsText(_ value: String) {
   portsText = value
@@ -115,6 +129,10 @@ struct LANPanel: View {
       .help("Порты для короткой TCP-пробы через запятую, до восьми. Пусто — порты не проверяются")
      ModeChip(title: "Автообновление", systemImage: "arrow.triangle.2.circlepath",
               isOn: model.autoRefresh) { model.setAuto(!model.autoRefresh) }
+     Button("Проверить доступ") { model.checkAccess() }
+      .help("Одно подключение к шлюзу: сразу видно, закрыт ли доступ к локальной сети")
+     Button("Настройки…") { model.openPrivacySettings() }
+      .help("Открыть раздел «Локальная сеть» в настройках конфиденциальности")
      Button("Сканировать") { model.scan() }.disabled(model.scanning)
     }
 
@@ -134,6 +152,9 @@ struct LANPanel: View {
     if model.devices.isEmpty {
      VStack(alignment: .leading, spacing: 4) {
       Text("Список пуст. Нажмите «Сканировать»: приложение опросит адреса вашей подсети и покажет устройства, которые на них ответили.")
+      if !model.access.isEmpty {
+       Text("Доступ: " + model.access)
+      }
       if let report = model.report, report.globalARP == 0 {
        Text("В системной таблице ARP нет ни одной записи — значит сеть ещё не видела соседей: проверьте разрешение «Локальная сеть» и что Mac подключён к Wi-Fi или кабелю, а не только к VPN.")
       }

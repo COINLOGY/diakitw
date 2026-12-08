@@ -197,6 +197,32 @@ public enum LANScan {
   return table
  }
 
+ /// Диагностика таблицы ARP: код возврата и число строк. Пустая таблица при
+ /// работающем интернете означает, что macOS не показывает соседей этому
+ /// приложению, — то есть выключен доступ к локальной сети.
+ public static func arpDiagnostics() -> String {
+  let process = Process()
+  process.executableURL = URL(fileURLWithPath: "/usr/sbin/arp")
+  process.arguments = ["-an"]
+  let pipe = Pipe(); process.standardOutput = pipe; process.standardError = Pipe()
+  do { try process.run() } catch { return "arp не запустился" }
+  let data = pipe.fileHandleForReading.readDataToEndOfFile()
+  process.waitUntilExit()
+  let lines = String(decoding: data, as: UTF8.self).split(separator: "\n").count
+  return "arp: код " + String(process.terminationStatus) + ", строк " + String(lines)
+ }
+
+ /// Быстрая проверка доступа к локальной сети: одно TCP-подключение к шлюзу.
+ /// «Запрещено» — это отказ системы, «нет ответа» — сеть молчит.
+ public static func accessCheck() -> String {
+  guard let gateway = defaultGateway() else { return "шлюз не определён" }
+  let started = Date()
+  let reachable = portOpen(gateway, port: 445, timeout: 0.6)
+  let spent = String(format: "%.1f", Date().timeIntervalSince(started))
+  return reachable ? "доступ есть: " + gateway + " ответил за " + spent + " с"
+                   : "шлюз " + gateway + " не ответил за " + spent + " с — доступ закрыт или сеть изолирует клиентов"
+ }
+
  /// Имя из обратного DNS с общим бюджетом: медленный ответ не должен
  /// задерживать список. Что не успели — останется без имени.
  public static func names(for hosts: [String], budget: TimeInterval = 2.0) -> [String: String] {

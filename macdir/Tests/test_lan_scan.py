@@ -31,7 +31,10 @@ assert 'prefix >= 16, prefix <= 30' in scan, 'сеть без соседей н�
 for field in ['public var probed: Int', 'public var arpEntries: Int', 'public var denied: Bool']:
     assert field in scan, field
 assert scan.index('public struct LANScanReport') < scan.index('public enum LANScan'), 'отчёт объявлен вне перечисления'
-assert 'defaultGateway()' in scan and 'portOpen(gateway' in scan, 'шлюз показан системе для разрешения'
+assert 'defaultGateway()' in scan and 'portOpen(gateway' in scan
+assert 'public static func accessCheck()' in scan and 'public static func arpDiagnostics()' in scan
+assert 'Проверить доступ' in panel and 'Настройки…' in panel, 'проверка доступа и ссылка на настройки'
+assert 'Privacy_LocalNetwork' in panel, 'открывается нужный раздел настроек'
 assert 'macOS не разрешил доступ к локальной сети' in panel, 'подсказка про разрешение в интерфейсе'
 
 # --- интерфейс раздела ---
