@@ -1,0 +1,147 @@
+import SwiftUI
+import MacdirCore
+
+/// Состояние раздела «Устройства в сети». Скан идёт в самом приложении:
+/// никаких серверов, только локальная сеть этого Mac.
+@MainActor final class LANModel: ObservableObject {
+ @Published var devices: [LANDevice] = []
+ @Published var interfaces: [LANInterface] = []
+ @Published var selected: String?
+ @Published var status = "Скан ещё не запускался"
+ @Published var scanning = false
+ @Published var lastScan: Double?
+ @Published var autoRefresh = UserDefaults.standard.bool(forKey: "lan.autoRefresh")
+ private var timer: Task<Void, Never>?
+
+ init() {
+  interfaces = LANScan.interfaces()
+  selected = interfaces.first?.name
+ }
+
+ func scan() {
+  guard !scanning else { return }
+  scanning = true
+  status = "Скан начат"
+  let name = selected
+  Task { [weak self] in
+   let found = await LANScan.scan(interface: name) { line in
+    Task { [weak self] in await MainActor.run { self?.status = line } }
+   }
+   guard let self else { return }
+   self.devices = found
+   self.lastScan = Date().timeIntervalSince1970
+   self.scanning = false
+   self.status = found.isEmpty
+    ? "В этой сети никого не видно: проверьте, что Mac подключён к Wi-Fi или кабелю и разрешён доступ к локальной сети"
+    : "Устройств: " + String(found.count)
+   self.schedule()
+  }
+ }
+
+ func setAuto(_ value: Bool) {
+  autoRefresh = value
+  UserDefaults.standard.set(value, forKey: "lan.autoRefresh")
+  schedule()
+ }
+
+ /// Повтор раз в минуту, только пока включено автообновление.
+ private func schedule() {
+  timer?.cancel(); timer = nil
+  guard autoRefresh else { return }
+  timer = Task { [weak self] in
+   while !Task.isCancelled {
+    try? await Task.sleep(nanoseconds: 60_000_000_000)
+    guard !Task.isCancelled else { return }
+    await MainActor.run { [weak self] in self?.scan() }
+   }
+  }
+ }
+}
+
+struct LANPanel: View {
+ @StateObject private var model = LANModel()
+
+ var body: some View {
+  ScrollView {
+   VStack(alignment: .leading, spacing: 12) {
+    HStack(spacing: 10) {
+     Label("Устройства в сети", systemImage: "wifi.router").font(.largeTitle.bold()).fixedSize()
+     Spacer()
+     if model.interfaces.count > 1 {
+      Picker("Интерфейс", selection: Binding(get: { model.selected ?? "" },
+                                             set: { model.selected = $0 })) {
+       ForEach(model.interfaces) { item in Text(item.subtitle).tag(item.name) }
+      }.frame(width: 260)
+     }
+     ModeChip(title: "Автообновление", systemImage: "arrow.triangle.2.circlepath",
+              isOn: model.autoRefresh) { model.setAuto(!model.autoRefresh) }
+     Button("Сканировать") { model.scan() }.disabled(model.scanning)
+    }
+
+    HStack(spacing: 8) {
+     if model.scanning { ProgressView().controlSize(.small) }
+     Text(model.status).font(.caption).foregroundStyle(.secondary)
+     Spacer()
+     if let last = model.lastScan {
+      Text("последний скан: " + Self.clock(last)).font(.caption).foregroundStyle(.secondary)
+     }
+    }
+
+    if model.devices.isEmpty {
+     Text("Список пуст. Нажмите «Сканировать»: приложение опросит адреса вашей подсети и покажет устройства, которые на них ответили.")
+      .foregroundStyle(.secondary)
+    } else {
+     VStack(spacing: 0) {
+      header
+      ForEach(model.devices) { device in row(device) }
+     }
+     .background(.quaternary.opacity(0.22), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    Text("Показывается то, что видно с этого Mac: адреса подсети, ответившие на ARP, их MAC и — если удалось — имя из обратного DNS и открытые порты из короткой пробы. Молчащие устройства и клиентская изоляция Wi-Fi в список не попадут. Скан идёт только в вашей сети, ничего не отправляется наружу и на серверы.")
+     .font(.caption).foregroundStyle(.secondary)
+   }.padding(22)
+  }
+  .onAppear { if model.devices.isEmpty && !model.scanning { model.scan() } }
+ }
+
+ private var header: some View {
+  HStack(spacing: 10) {
+   Text("Адрес").frame(width: 120, alignment: .leading)
+   Text("MAC").frame(width: 150, alignment: .leading)
+   Text("Имя").frame(maxWidth: .infinity, alignment: .leading)
+   Text("Производитель").frame(width: 130, alignment: .leading)
+   Text("Порты").frame(width: 150, alignment: .leading)
+  }
+  .font(.system(size: 10, weight: .semibold))
+  .foregroundStyle(.secondary)
+  .padding(.horizontal, 10).padding(.vertical, 6)
+ }
+
+ private func row(_ device: LANDevice) -> some View {
+  VStack(spacing: 0) {
+   Divider().opacity(0.35)
+   HStack(spacing: 10) {
+    Text(device.ip).font(.system(size: 12, design: .monospaced))
+     .frame(width: 120, alignment: .leading)
+    Text(device.mac ?? "—").font(.system(size: 12, design: .monospaced)).foregroundStyle(.secondary)
+     .frame(width: 150, alignment: .leading)
+    Text(device.name ?? "—").lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+    Text(device.vendor ?? "неизвестен").foregroundStyle(.secondary)
+     .frame(width: 130, alignment: .leading).lineLimit(1)
+    Text(device.ports.isEmpty ? "—" : device.ports.map(String.init).joined(separator: ", "))
+     .font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary)
+     .frame(width: 150, alignment: .leading).lineLimit(1)
+   }
+   .padding(.horizontal, 10).padding(.vertical, 6)
+  }
+ }
+
+ private static func clock(_ epoch: Double) -> String {
+  guard epoch.isFinite, epoch > 0 else { return "—" }
+  let formatter = DateFormatter()
+  formatter.locale = Locale(identifier: "ru_RU")
+  formatter.dateFormat = "HH:mm:ss"
+  return formatter.string(from: Date(timeIntervalSince1970: epoch))
+ }
+}

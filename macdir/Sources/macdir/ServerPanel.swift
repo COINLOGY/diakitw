@@ -445,7 +445,7 @@ struct MacdirRootView: View {
  private var designSize: CGSize {
   servers.section == 1
    ? CGSize(width: servers.selectedServerID == nil ? 1440 : 1180, height: 780)
-   : CGSize(width: 1180, height: 800)
+   : (servers.section == 2 ? CGSize(width: 1180, height: 780) : CGSize(width: 1180, height: 800))
  }
  private func fit() {
   zoom = WindowZoom.fit(width: viewport.width, height: viewport.height,
@@ -478,9 +478,12 @@ struct MacdirRootView: View {
    zoomToolbar
    GeometryReader { geometry in
     VStack(spacing: 0) {
-     Picker("Раздел", selection: $servers.section) { Text("Этот Mac").tag(0); Text("Серверы").tag(1) }
+     Picker("Раздел", selection: $servers.section) {
+      Text("Этот Mac").tag(0); Text("Серверы").tag(1); Text("Устройства в сети").tag(2)
+     }
       .pickerStyle(.segmented).frame(width: 300).padding(.top, 12)
      if servers.section == 0 { ContentView(model: model) }
+     else if servers.section == 2 { LANPanel().frame(minWidth: 1060, minHeight: 740).frame(maxWidth: 1440, alignment: .top) }
      else { ServerPanel(model: servers).frame(minWidth: 1060, minHeight: 740).frame(maxWidth: 1440, alignment: .top) }
     }
     .frame(width: geometry.size.width / CGFloat(zoom), height: geometry.size.height / CGFloat(zoom), alignment: .top)

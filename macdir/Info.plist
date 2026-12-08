@@ -22,6 +22,8 @@
 	<string>14.0</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>diakitw опрашивает адреса вашей локальной сети, чтобы показать список устройств рядом с этим Mac. Данные не покидают устройство.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>diakitw — локальный анализ; очистка кэшей с подтверждением.</string>
 </dict>
