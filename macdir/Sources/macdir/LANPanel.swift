@@ -7,7 +7,10 @@ import MacdirCore
 @MainActor final class LANModel: ObservableObject {
  @Published var devices: [LANDevice] = []
  @Published var interfaces: [LANInterface] = []
+ /// nil — сканировать все подходящие сети сразу.
  @Published var selected: String?
+ /// Порты для короткой пробы: список можно изменить, он сохраняется.
+ @Published var portsText = LANModel.storedPortsText()
  @Published var status = "Скан ещё не запускался"
  @Published var scanning = false
  @Published var lastScan: Double?
@@ -20,13 +23,37 @@ import MacdirCore
   selected = interfaces.first?.name
  }
 
+ static func storedPortsText() -> String {
+  UserDefaults.standard.string(forKey: "lan.portsText") ?? "22, 80, 443, 445, 548, 62078"
+ }
+ /// Разбор строки портов: только числа 1…65535, без повторов, максимум восемь.
+ var ports: [Int] {
+  var seen = Set<Int>()
+  var result: [Int] = []
+  for chunk in portsText.split(whereSeparator: { ",; ".contains($0) }) {
+   guard let value = Int(chunk), (1...65535).contains(value), seen.insert(value).inserted else { continue }
+   result.append(value)
+   if result.count == 8 { break }
+  }
+  return result
+ }
+ func setPortsText(_ value: String) {
+  portsText = value
+  UserDefaults.standard.set(value, forKey: "lan.portsText")
+ }
+ func setInterface(_ name: String?) {
+  selected = name
+  UserDefaults.standard.set(name ?? "", forKey: "lan.interface")
+ }
+
  func scan() {
   guard !scanning else { return }
   scanning = true
   status = "Скан начат"
   let name = selected
+  let ports = ports
   Task { [weak self] in
-   let report = await LANScan.scan(interface: name) { line in
+   let report = await LANScan.scan(interface: name, ports: ports) { line in
     Task { [weak self] in await MainActor.run { self?.status = line } }
    }
    guard let self else { return }
@@ -76,12 +103,16 @@ struct LANPanel: View {
     HStack(spacing: 10) {
      Label("Устройства в сети", systemImage: "wifi.router").font(.largeTitle.bold()).fixedSize()
      Spacer()
-     if model.interfaces.count > 1 {
-      Picker("Интерфейс", selection: Binding(get: { model.selected ?? "" },
-                                             set: { model.selected = $0 })) {
-       ForEach(model.interfaces) { item in Text(item.subtitle).tag(item.name) }
-      }.frame(width: 260)
-     }
+     Picker("Сеть", selection: Binding<String?>(get: { model.selected },
+                                               set: { model.setInterface($0) })) {
+      Text("Все сети").tag(String?.none)
+      ForEach(model.interfaces) { item in Text(item.subtitle).tag(String?.some(item.name)) }
+     }.frame(width: 250)
+      .help("Какую сеть сканировать: конкретный интерфейс или все сразу")
+     TextField("порты: 22, 80, 443", text: Binding(get: { model.portsText },
+                                                 set: { model.setPortsText($0) }))
+      .textFieldStyle(.roundedBorder).frame(width: 210)
+      .help("Порты для короткой TCP-пробы через запятую, до восьми. Пусто — порты не проверяются")
      ModeChip(title: "Автообновление", systemImage: "arrow.triangle.2.circlepath",
               isOn: model.autoRefresh) { model.setAuto(!model.autoRefresh) }
      Button("Сканировать") { model.scan() }.disabled(model.scanning)

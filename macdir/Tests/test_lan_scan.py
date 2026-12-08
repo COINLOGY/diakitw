@@ -36,10 +36,14 @@ assert 'macOS не разрешил доступ к локальной сети'
 
 # --- интерфейс раздела ---
 assert 'final class LANModel' in panel and '@MainActor' in panel
-assert 'LANScan.scan(interface: name)' in panel
+assert 'LANScan.scan(interface: name, ports: ports)' in panel
 assert 'Устройства в сети' in panel
 assert 'Сканировать' in panel and 'Автообновление' in panel
 assert '"lan.autoRefresh"' in panel, 'режим автообновления сохраняется'
+assert '"lan.portsText"' in panel and 'var ports: [Int]' in panel, 'порты настраиваются'
+assert 'LANScan.scan(interface: name, ports: ports)' in panel, 'выбранные порты доходят до скана'
+assert 'Text("Все сети").tag(String?.none)' in panel, 'можно сканировать все сети'
+assert 'model.setInterface($0)' in panel and '"lan.interface"' in panel
 assert 'Показывается то, что видно с этого Mac' in panel, 'оговорка о границах скана'
 
 # --- подключение к окну и разрешение macOS ---
