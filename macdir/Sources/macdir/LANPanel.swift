@@ -37,8 +37,9 @@ import MacdirCore
    if report.denied {
     self.status = "macOS не разрешил доступ к локальной сети: Системные настройки → Конфиденциальность и безопасность → Локальная сеть → включить diakitw"
    } else if report.devices.isEmpty {
-    self.status = "Никто не ответил: " + report.subnet + ", опрошено " + String(report.probed)
-     + ", записей ARP " + String(report.arpEntries) + ". Проверьте, что Mac в Wi-Fi или кабеле и что сеть не изолирует клиентов"
+    self.status = "Никто не ответил: " + report.subnet + " · опрошено " + String(report.probed)
+     + " · ARP " + String(report.arpEntries) + " · всего в ARP " + String(report.globalARP)
+     + (report.interfaces.count > 1 ? " · сетей " + String(report.interfaces.count) : "")
    } else {
     self.status = "Устройств: " + String(report.devices.count) + " · " + report.subnet
    }
@@ -100,8 +101,18 @@ struct LANPanel: View {
     }
 
     if model.devices.isEmpty {
-     Text("Список пуст. Нажмите «Сканировать»: приложение опросит адреса вашей подсети и покажет устройства, которые на них ответили.")
-      .foregroundStyle(.secondary)
+     VStack(alignment: .leading, spacing: 4) {
+      Text("Список пуст. Нажмите «Сканировать»: приложение опросит адреса вашей подсети и покажет устройства, которые на них ответили.")
+      if let report = model.report, report.globalARP == 0 {
+       Text("В системной таблице ARP нет ни одной записи — значит сеть ещё не видела соседей: проверьте разрешение «Локальная сеть» и что Mac подключён к Wi-Fi или кабелю, а не только к VPN.")
+      }
+      if let report = model.report, report.interfaces.isEmpty {
+       Text("Подходящей сети не нашлось: активны только туннели (VPN) или адреса 169.254.*. Отключите VPN или подключитесь к сети.")
+      }
+      if let report = model.report, !report.interfaces.isEmpty, report.interfaces.count == 1 {
+       Text("Сканируется: " + report.interfaces.joined(separator: " · "))
+      }
+     }.foregroundStyle(.secondary)
     } else {
      VStack(spacing: 0) {
       header

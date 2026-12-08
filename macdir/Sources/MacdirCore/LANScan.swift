@@ -40,10 +40,12 @@ public struct LANInterface: Identifiable, Hashable {
 /// чисел «0 устройств» ничего не объясняет.
 public struct LANScanReport {
  public init(devices: [LANDevice], interface: String, subnet: String, probed: Int,
-             arpEntries: Int, denied: Bool, elapsed: Double) {
+             arpEntries: Int, denied: Bool, elapsed: Double,
+             interfaces: [String] = [], globalARP: Int = 0) {
   self.devices = devices; self.interface = interface; self.subnet = subnet
   self.probed = probed; self.arpEntries = arpEntries
   self.denied = denied; self.elapsed = elapsed
+  self.interfaces = interfaces; self.globalARP = globalARP
  }
  public var devices: [LANDevice]
  public var interface: String
@@ -52,6 +54,10 @@ public struct LANScanReport {
  public var arpEntries: Int
  public var denied: Bool
  public var elapsed: Double
+ /// Сколько подходящих интерфейсов нашлось и сколько записей в ARP всего:
+ /// по этим двум числам видно, дело в разрешении или в выборе сети.
+ public var interfaces: [String]
+ public var globalARP: Int
 }
 
  /// Сканирование локальной сети из самого приложения: без сервера, без root.
@@ -275,60 +281,70 @@ public enum LANScan {
  public static func scan(interface name: String? = nil,
                          progress: @escaping (String) -> Void = { _ in }) async -> LANScanReport {
   let started = Date()
-  func empty(_ text: String, denied: Bool = false) -> LANScanReport {
-   LANScanReport(devices: [], interface: name ?? "—", subnet: text, probed: 0,
-                 arpEntries: 0, denied: denied, elapsed: Date().timeIntervalSince(started))
-  }
   let all = interfaces()
-  guard let chosen = all.first(where: { $0.name == name }) ?? all.first else {
-   return empty("нет подходящей сети")
-  }
-  let hosts = hosts(in: chosen)
-  guard !hosts.isEmpty else { return empty(chosen.subtitle) }
-  // Один запрос к шлюзу: он же триггер системного разрешения на локальную сеть.
-  if let gateway = defaultGateway() {
-   _ = portOpen(gateway, port: 80, timeout: 0.3)
-  }
-  progress("Опрос " + String(hosts.count) + " адресов в " + chosen.subtitle)
-  let poked = poke(hosts)
-  // Даём ядру время сходить за MAC: без паузы ARP-таблица ещё пустая.
-  try? await Task.sleep(nanoseconds: 900_000_000)
   let table = arpTable()
-  let subnet = Set(hosts)
-  let matched = table.keys.filter { subnet.contains($0) }.count
-  progress("ARP: " + String(matched) + " из " + String(hosts.count) + " адресов")
-  var devices: [LANDevice] = table
-   .filter { subnet.contains($0.key) }
-   .map { LANDevice(ip: $0.key, mac: $0.value, vendor: vendor(for: $0.value),
-                    lastSeen: Date().timeIntervalSince1970) }
-  progress("Найдено " + String(devices.count) + ", уточняю имена")
-  let found = devices.map { $0.ip }
-  let resolved = names(for: Array(found.prefix(24)))
-  for index in devices.indices {
-   devices[index].name = resolved[devices[index].ip]
+  let global = table.count
+  func report(_ devices: [LANDevice], _ item: LANInterface?, _ probed: Int,
+              _ matched: Int, _ denied: Bool) -> LANScanReport {
+   LANScanReport(devices: devices, interface: item?.name ?? "—",
+                 subnet: item?.subtitle ?? "нет подходящей сети",
+                 probed: probed, arpEntries: matched, denied: denied,
+                 elapsed: Date().timeIntervalSince(started),
+                 interfaces: all.map { $0.subtitle }, globalARP: global)
   }
-  progress("Проверяю порты")
-  let snapshot = devices
-  let ports = probePorts
-  var portsByHost: [String: [Int]] = [:]
-  await withTaskGroup(of: (String, Int, Bool).self) { group in
-   for device in snapshot {
-    for port in ports {
-     group.addTask { (device.ip, port, portOpen(device.ip, port: port)) }
+  guard !all.isEmpty else {
+   progress("Нет сети для сканирования: активны только туннели или link-local")
+   return report([], nil, 0, 0, false)
+  }
+  // Выбранный интерфейс первым, остальные — как запасные: в жизни бывает и
+  // Wi-Fi, и кабель одновременно.
+  let ordered = all.filter { $0.name == name } + all.filter { $0.name != name }
+  var lastDenied = false
+  for (index, item) in ordered.enumerated() {
+   let hosts = hosts(in: item)
+   guard !hosts.isEmpty else { continue }
+   if index == 0, let gateway = defaultGateway() {
+    // Первый запрос к шлюзу показывает macOS диалог доступа к локальной сети.
+    _ = portOpen(gateway, port: 80, timeout: 0.3)
+   }
+   progress("Опрос " + String(hosts.count) + " адресов в " + item.subtitle)
+   let poked = poke(hosts)
+   lastDenied = lastDenied || poked.denied
+   try? await Task.sleep(nanoseconds: 700_000_000)
+   let fresh = arpTable()
+   let subnet = Set(hosts)
+   let matchedKeys = fresh.keys.filter { subnet.contains($0) }
+   progress("ARP: " + String(matchedKeys.count) + " из " + String(hosts.count))
+   guard !matchedKeys.isEmpty else { continue }
+   var devices: [LANDevice] = matchedKeys.map { ip in
+    LANDevice(ip: ip, mac: fresh[ip], vendor: vendor(for: fresh[ip]),
+              lastSeen: Date().timeIntervalSince1970)
+   }
+   let resolved = names(for: devices.map { $0.ip }.prefix(24).map { $0 })
+   for idx in devices.indices { devices[idx].name = resolved[devices[idx].ip] }
+   progress("Проверяю порты")
+   let snapshot = devices
+   let portsList = probePorts
+   var portsByHost: [String: [Int]] = [:]
+   await withTaskGroup(of: (String, Int, Bool).self) { group in
+    for device in snapshot {
+     for port in portsList {
+      group.addTask { (device.ip, port, portOpen(device.ip, port: port)) }
+     }
+    }
+    for await result in group {
+     guard result.2 else { continue }
+     portsByHost[result.0, default: []].append(result.1)
     }
    }
-   for await result in group {
-    guard result.2 else { continue }
-    portsByHost[result.0, default: []].append(result.1)
-   }
+   for idx in devices.indices { devices[idx].ports = (portsByHost[devices[idx].ip] ?? []).sorted() }
+   progress("Готово: " + String(devices.count) + " устройств в " + item.subtitle)
+   return report(devices.sorted { $0.sortKey < $1.sortKey }, item, poked.sent,
+                 matchedKeys.count, lastDenied)
   }
-  for index in devices.indices {
-   devices[index].ports = (portsByHost[devices[index].ip] ?? []).sorted()
-  }
-  progress("Готово: " + String(devices.count) + " устройств")
-  return LANScanReport(devices: devices.sorted { $0.sortKey < $1.sortKey },
-                       interface: chosen.name, subnet: chosen.subtitle,
-                       probed: poked.sent, arpEntries: matched,
-                       denied: poked.denied, elapsed: Date().timeIntervalSince(started))
+  // Ни на одном интерфейсе никто не ответил: отдаём последний как ориентир.
+  let first = ordered.first
+  progress("Готово: 0 устройств; записей в ARP всего " + String(global))
+  return report([], first, 0, 0, lastDenied)
  }
 }
