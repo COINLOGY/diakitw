@@ -12,6 +12,7 @@ plist = (root / 'Info.plist').read_text()
 
 # --- движок: без root, без сервера, только локальная сеть ---
 for part in ['public static func interfaces()', 'public static func hosts(in interface: LANInterface)',
+             'public static func defaultGateway()', 'public struct LANScanReport',
              'public static func poke(', 'public static func arpTable()', 'public static func names(',
              'public static func portOpen(', 'public static func scan(interface name: String?']:
     assert part in scan, part
@@ -22,6 +23,15 @@ assert 'INCOMPLETE' in scan, 'неполные записи ARP отбрасыв
 assert 'maxHosts = 1024' in scan and 'min(32, max(16, interface.prefix))' in scan, 'граница подсети'
 assert 'URLSession' not in scan and 'http://' not in scan and 'https://' not in scan, 'скан не ходит в интернет'
 assert 'sudo' not in scan and 'Authorization' not in scan, 'скан не требует root'
+# Туннели и AWDL не должны попадать в скан: там нет соседей, а 169.254.* — не сеть.
+assert '"awdl", "llw", "utun", "ipsec", "bridge"' in scan, 'служебные интерфейсы отфильтрованы'
+assert 'address.hasPrefix("169.254.")' in scan, 'link-local адреса не сканируются'
+assert 'prefix >= 16, prefix <= 30' in scan, 'сеть без соседей не сканируется'
+# Диагностика: без чисел «0 устройств» не объяснить.
+for field in ['public var probed: Int', 'public var arpEntries: Int', 'public var denied: Bool']:
+    assert field in scan, field
+assert 'defaultGateway()' in scan and 'portOpen(gateway' in scan, 'шлюз показан системе для разрешения'
+assert 'macOS не разрешил доступ к локальной сети' in panel, 'подсказка про разрешение в интерфейсе'
 
 # --- интерфейс раздела ---
 assert 'final class LANModel' in panel and '@MainActor' in panel

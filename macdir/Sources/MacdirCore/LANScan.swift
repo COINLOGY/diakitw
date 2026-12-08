@@ -54,17 +54,25 @@ public enum LANScan {
    defer { cursor = entry.pointee.ifa_next }
    let flags = Int32(entry.pointee.ifa_flags)
    guard flags & IFF_UP != 0, flags & IFF_LOOPBACK == 0 else { continue }
+   // utun/awdl/llw/bridge — туннели, AWDL и мосты: там либо нет соседей,
+   // либо это служебные адреса 169.254.*, и скан вернул бы ноль устройств.
+   let name = String(cString: entry.pointee.ifa_name)
+   let service: Set<String> = ["awdl", "llw", "utun", "ipsec", "bridge", "ap", "anpi", "gif", "stf", "vmenet"]
+   guard !service.contains(where: { name.hasPrefix($0) }) else { continue }
    guard let addr = entry.pointee.ifa_addr, addr.pointee.sa_family == UInt8(AF_INET) else { continue }
    var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
    guard getnameinfo(addr, socklen_t(addr.pointee.sa_len), &host, socklen_t(host.count),
                      nil, 0, NI_NUMERICHOST) == 0 else { continue }
    let address = String(cString: host)
+   guard !address.hasPrefix("169.254.") else { continue }
    var prefix = 24
    if let mask = entry.pointee.ifa_netmask {
     let value = mask.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee.sin_addr.s_addr }
     prefix = bitCount(UInt32(bigEndian: value))
    }
-   result.append(LANInterface(name: String(cString: entry.pointee.ifa_name), address: address, prefix: prefix))
+   // /31 и /32 — это не сеть с соседями, сканировать там нечего.
+   guard prefix >= 16, prefix <= 30 else { continue }
+   result.append(LANInterface(name: name, address: address, prefix: prefix))
   }
   return result.sorted { $0.name < $1.name }
  }
@@ -98,22 +106,46 @@ public enum LANScan {
  }
 
  /// Разрешение адресов в MAC: по одному пустому UDP-пакету на адрес, затем ARP.
- public static func poke(_ hosts: [String]) {
+ public static func poke(_ hosts: [String]) -> (sent: Int, denied: Bool) {
   let fd = socket(AF_INET, SOCK_DGRAM, 0)
-  guard fd >= 0 else { return }
+  guard fd >= 0 else { return (0, false) }
   defer { close(fd) }
+  var sent = 0
+  var denied = false
   var one: UInt8 = 0
   for host in hosts {
    var address = sockaddr_in()
    address.sin_family = sa_family_t(AF_INET)
    address.sin_port = in_port_t(9).bigEndian
    guard inet_pton(AF_INET, host, &address.sin_addr) == 1 else { continue }
-   _ = withUnsafePointer(to: &address) { pointer in
+   let written = withUnsafePointer(to: &address) { pointer in
     pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { socketAddress in
      sendto(fd, &one, 1, 0, socketAddress, socklen_t(MemoryLayout<sockaddr_in>.size))
     }
    }
+   if written >= 0 { sent += 1 }
+   else if errno == EACCES || errno == EPERM { denied = true }
   }
+  return (sent, denied)
+ }
+
+ /// Шлюз по умолчанию. Нужен, чтобы первый же запрос в сеть показал macOS
+ /// диалог «доступ к локальной сети»: без него скан молча возвращает ноль.
+ public static func defaultGateway() -> String? {
+  let process = Process()
+  process.executableURL = URL(fileURLWithPath: "/sbin/route")
+  process.arguments = ["-n", "get", "default"]
+  let pipe = Pipe(); process.standardOutput = pipe; process.standardError = Pipe()
+  do { try process.run() } catch { return nil }
+  let data = pipe.fileHandleForReading.readDataToEndOfFile()
+  process.waitUntilExit()
+  for line in String(decoding: data, as: UTF8.self).split(separator: "\n") {
+   let text = line.trimmingCharacters(in: .whitespaces)
+   guard text.hasPrefix("gateway:") else { continue }
+   let value = text.dropFirst("gateway:".count).trimmingCharacters(in: .whitespaces)
+   return value.isEmpty ? nil : value
+  }
+  return nil
  }
 
  /// Таблица ARP: `? (192.168.1.1) at 3c:22:fb:... on en0 ifscope [ethernet]`.
@@ -221,19 +253,50 @@ public enum LANScan {
   return table[prefix]
  }
 
+/// Итог прохода: сами устройства и то, по какой сети шёл поиск. Без этих
+/// чисел «0 устройств» ничего не объясняет.
+public struct LANScanReport {
+ public init(devices: [LANDevice], interface: String, subnet: String, probed: Int,
+             arpEntries: Int, denied: Bool, elapsed: Double) {
+  self.devices = devices; self.interface = interface; self.subnet = subnet
+  self.probed = probed; self.arpEntries = arpEntries
+  self.denied = denied; self.elapsed = elapsed
+ }
+ public var devices: [LANDevice]
+ public var interface: String
+ public var subnet: String
+ public var probed: Int
+ public var arpEntries: Int
+ public var denied: Bool
+ public var elapsed: Double
+}
+
  /// Полный проход: интерфейс → опрос → ARP → имена → порты.
  public static func scan(interface name: String? = nil,
-                         progress: @escaping (String) -> Void = { _ in }) async -> [LANDevice] {
+                         progress: @escaping (String) -> Void = { _ in }) async -> LANScanReport {
+  let started = Date()
+  func empty(_ text: String, denied: Bool = false) -> LANScanReport {
+   LANScanReport(devices: [], interface: name ?? "—", subnet: text, probed: 0,
+                 arpEntries: 0, denied: denied, elapsed: Date().timeIntervalSince(started))
+  }
   let all = interfaces()
-  guard let chosen = all.first(where: { $0.name == name }) ?? all.first else { return [] }
+  guard let chosen = all.first(where: { $0.name == name }) ?? all.first else {
+   return empty("нет подходящей сети")
+  }
   let hosts = hosts(in: chosen)
-  guard !hosts.isEmpty else { return [] }
+  guard !hosts.isEmpty else { return empty(chosen.subtitle) }
+  // Один запрос к шлюзу: он же триггер системного разрешения на локальную сеть.
+  if let gateway = defaultGateway() {
+   _ = portOpen(gateway, port: 80, timeout: 0.3)
+  }
   progress("Опрос " + String(hosts.count) + " адресов в " + chosen.subtitle)
-  poke(hosts)
+  let poked = poke(hosts)
   // Даём ядру время сходить за MAC: без паузы ARP-таблица ещё пустая.
   try? await Task.sleep(nanoseconds: 900_000_000)
   let table = arpTable()
   let subnet = Set(hosts)
+  let matched = table.keys.filter { subnet.contains($0) }.count
+  progress("ARP: " + String(matched) + " из " + String(hosts.count) + " адресов")
   var devices: [LANDevice] = table
    .filter { subnet.contains($0.key) }
    .map { LANDevice(ip: $0.key, mac: $0.value, vendor: vendor(for: $0.value),
@@ -263,6 +326,9 @@ public enum LANScan {
    devices[index].ports = (portsByHost[devices[index].ip] ?? []).sorted()
   }
   progress("Готово: " + String(devices.count) + " устройств")
-  return devices.sorted { $0.sortKey < $1.sortKey }
+  return LANScanReport(devices: devices.sorted { $0.sortKey < $1.sortKey },
+                       interface: chosen.name, subnet: chosen.subtitle,
+                       probed: poked.sent, arpEntries: matched,
+                       denied: poked.denied, elapsed: Date().timeIntervalSince(started))
  }
 }

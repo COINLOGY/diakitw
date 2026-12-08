@@ -10,6 +10,7 @@ import MacdirCore
  @Published var status = "Скан ещё не запускался"
  @Published var scanning = false
  @Published var lastScan: Double?
+ @Published var report: LANScanReport?
  @Published var autoRefresh = UserDefaults.standard.bool(forKey: "lan.autoRefresh")
  private var timer: Task<Void, Never>?
 
@@ -24,16 +25,22 @@ import MacdirCore
   status = "Скан начат"
   let name = selected
   Task { [weak self] in
-   let found = await LANScan.scan(interface: name) { line in
+   let report = await LANScan.scan(interface: name) { line in
     Task { [weak self] in await MainActor.run { self?.status = line } }
    }
    guard let self else { return }
-   self.devices = found
+   self.devices = report.devices
+   self.report = report
    self.lastScan = Date().timeIntervalSince1970
    self.scanning = false
-   self.status = found.isEmpty
-    ? "В этой сети никого не видно: проверьте, что Mac подключён к Wi-Fi или кабелю и разрешён доступ к локальной сети"
-    : "Устройств: " + String(found.count)
+   if report.denied {
+    self.status = "macOS не разрешил доступ к локальной сети: Системные настройки → Конфиденциальность и безопасность → Локальная сеть → включить diakitw"
+   } else if report.devices.isEmpty {
+    self.status = "Никто не ответил: " + report.subnet + ", опрошено " + String(report.probed)
+     + ", записей ARP " + String(report.arpEntries) + ". Проверьте, что Mac в Wi-Fi или кабеле и что сеть не изолирует клиентов"
+   } else {
+    self.status = "Устройств: " + String(report.devices.count) + " · " + report.subnet
+   }
    self.schedule()
   }
  }
@@ -82,6 +89,10 @@ struct LANPanel: View {
      if model.scanning { ProgressView().controlSize(.small) }
      Text(model.status).font(.caption).foregroundStyle(.secondary)
      Spacer()
+     if let report = model.report {
+      Text("ARP " + String(report.arpEntries) + " · " + String(format: "%.1f с", report.elapsed))
+       .font(.caption).foregroundStyle(.secondary)
+     }
      if let last = model.lastScan {
       Text("последний скан: " + Self.clock(last)).font(.caption).foregroundStyle(.secondary)
      }
