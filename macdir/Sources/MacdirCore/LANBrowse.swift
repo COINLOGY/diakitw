@@ -68,8 +68,14 @@ public enum LANBrowse {
   var devices: [LANDevice] = []
   for endpoint in found.prefix(16) {
    guard case let .service(name: name, type: _, domain: _, interface: _) = endpoint else { continue }
-   let address = await resolve(endpoint, timeout: 1.2)
-   devices.append(LANDevice(ip: address ?? "", mac: nil, name: pretty(name),
+   var address = await resolve(endpoint, timeout: 1.2) ?? ""
+   address = address.split(separator: "%").first.map(String.init) ?? address
+   // Link-local адрес мало о чём говорит: пробуем получить обычный IPv4 по
+   // имени службы — тогда один и тот же аппарат не двоится в списке.
+   if address.isEmpty || address.contains(":") {
+    if let v4 = ipv4(forName: pretty(name)) { address = v4 }
+   }
+   devices.append(LANDevice(ip: address, mac: nil, name: pretty(name),
                             vendor: label(for: type), ports: [],
                             lastSeen: Date().timeIntervalSince1970))
   }
@@ -102,6 +108,24 @@ public enum LANBrowse {
     box.once { connection.cancel(); continuation.resume(returning: nil) }
    }
   }
+ }
+
+ /// IPv4 по имени службы: `<имя>.local` отвечает A-записью через mDNS.
+ /// Так принтер, телевизор и роутер получают привычный адрес, а не only-IPv6.
+ public static func ipv4(forName name: String) -> String? {
+  let host = name.hasSuffix(".local") ? name : name + ".local"
+  var hints = addrinfo()
+  hints.ai_family = AF_INET
+  hints.ai_socktype = SOCK_STREAM
+  var info: UnsafeMutablePointer<addrinfo>?
+  guard getaddrinfo(host, nil, &hints, &info) == 0, let first = info else { return nil }
+  defer { freeaddrinfo(info) }
+  var buffer = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+  let raw = first.pointee.ai_addr
+  var address = raw.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee.sin_addr }
+  guard inet_ntop(AF_INET, &address, &buffer, socklen_t(buffer.count)) != nil else { return nil }
+  let text = String(cString: buffer)
+  return text.isEmpty ? nil : text
  }
 
  /// Имя службы приходит с экранированием и точкой на конце — приводим к виду.

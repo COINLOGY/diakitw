@@ -42,7 +42,7 @@ import MacdirCore
  func checkAccess() {
   access = "проверяю…"
   Task { [weak self] in
-   let line = await Task.detached { LANScan.accessCheck() }.value
+   let line = await Task.detached { LANScan.accessCheck() + " · " + LANScan.arpDiagnostics() }.value
    await MainActor.run { self?.access = line }
   }
  }

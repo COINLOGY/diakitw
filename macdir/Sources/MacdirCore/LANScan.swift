@@ -252,6 +252,7 @@ public enum LANScan {
 
  /// TCP-проба: короткий неблокирующий connect, true если порт принимает.
  public static func portOpen(_ ip: String, port: Int, timeout: TimeInterval = 0.35) -> Bool {
+  if ip.contains(":") { return portOpen6(ip, port: port, timeout: timeout) }
   var address = sockaddr_in()
   address.sin_family = sa_family_t(AF_INET)
   address.sin_port = in_port_t(UInt16(port)).bigEndian
@@ -275,6 +276,40 @@ public enum LANScan {
   var length = socklen_t(MemoryLayout<Int32>.size)
   guard getsockopt(fd, SOL_SOCKET, SO_ERROR, &error, &length) == 0 else { return false }
   return error == 0
+ }
+
+ /// То же для IPv6: без этого у найденных Bonjour устройств не видно портов.
+ public static func portOpen6(_ ip: String, port: Int, timeout: TimeInterval = 0.35) -> Bool {
+  var address = sockaddr_in6()
+  address.sin6_family = sa_family_t(AF_INET6)
+  address.sin6_port = in_port_t(UInt16(port)).bigEndian
+  let plain = ip.split(separator: "%").first.map(String.init) ?? ip
+  guard inet_pton(AF_INET6, plain, &address.sin6_addr) == 1 else { return false }
+  let fd = socket(AF_INET6, SOCK_STREAM, 0)
+  guard fd >= 0 else { return false }
+  defer { close(fd) }
+  let flags = fcntl(fd, F_GETFL, 0)
+  guard flags >= 0, fcntl(fd, F_SETFL, flags | O_NONBLOCK) >= 0 else { return false }
+  let connected = withUnsafePointer(to: &address) { pointer in
+   pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { socketAddress in
+    connect(fd, socketAddress, socklen_t(MemoryLayout<sockaddr_in6>.size))
+   }
+  }
+  if connected == 0 { return true }
+  guard errno == EINPROGRESS else { return false }
+  var descriptor = pollfd(fd: fd, events: Int16(POLLOUT), revents: 0)
+  guard poll(&descriptor, 1, Int32(timeout * 1000)) > 0 else { return false }
+  var error: Int32 = 0
+  var length = socklen_t(MemoryLayout<Int32>.size)
+  guard getsockopt(fd, SOL_SOCKET, SO_ERROR, &error, &length) == 0 else { return false }
+  return error == 0
+ }
+
+ /// Адреса этого Mac: их не надо показывать как соседей.
+ public static func localAddresses() -> Set<String> {
+  var result: Set<String> = []
+  for item in interfaces() { result.insert(item.address) }
+  return result
  }
 
  /// Известные производители по первым трём байтам MAC. Список намеренно
@@ -362,15 +397,20 @@ public enum LANScan {
   // устройства, и этот путь вызывает системный запрос доступа к сети.
   progress("Поиск через Bonjour")
   let bonjour = await LANBrowse.devices(timeout: 3.5)
+  let own = localAddresses()
   for device in bonjour {
-   if !device.ip.isEmpty, var existing = merged[device.ip] {
+   let clean = device.ip.split(separator: "%").first.map(String.init) ?? device.ip
+   guard !own.contains(clean) else { continue }
+   if !clean.isEmpty, var existing = merged[clean] {
     existing.name = existing.name ?? device.name
     existing.vendor = existing.vendor ?? device.vendor
-    merged[device.ip] = existing
-   } else if device.ip.isEmpty, let name = device.name, !name.isEmpty {
+    merged[clean] = existing
+   } else if clean.isEmpty, let name = device.name, !name.isEmpty {
     merged["name:" + name] = device
    } else {
-    merged[device.ip] = merged[device.ip] ?? device
+    merged[clean] = merged[clean] ?? LANDevice(ip: clean, mac: device.mac, name: device.name,
+                                               vendor: device.vendor, ports: device.ports,
+                                               lastSeen: device.lastSeen)
    }
   }
 
