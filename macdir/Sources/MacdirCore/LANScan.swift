@@ -11,7 +11,7 @@ public struct LANDevice: Identifiable, Codable, Equatable {
  public var vendor: String?
  public var ports: [Int]
  public var lastSeen: Double
- public var id: String { ip }
+ public var id: String { ip.isEmpty ? "name:" + (name ?? "") : ip }
 
  public init(ip: String, mac: String? = nil, name: String? = nil,
              vendor: String? = nil, ports: [Int] = [], lastSeen: Double = 0) {
@@ -41,11 +41,12 @@ public struct LANInterface: Identifiable, Hashable {
 public struct LANScanReport {
  public init(devices: [LANDevice], interface: String, subnet: String, probed: Int,
              arpEntries: Int, denied: Bool, elapsed: Double,
-             interfaces: [String] = [], globalARP: Int = 0) {
+             interfaces: [String] = [], globalARP: Int = 0, bonjour: Int = 0) {
   self.devices = devices; self.interface = interface; self.subnet = subnet
   self.probed = probed; self.arpEntries = arpEntries
   self.denied = denied; self.elapsed = elapsed
   self.interfaces = interfaces; self.globalARP = globalARP
+  self.bonjour = bonjour
  }
  public var devices: [LANDevice]
  public var interface: String
@@ -58,6 +59,8 @@ public struct LANScanReport {
  /// по этим двум числам видно, дело в разрешении или в выборе сети.
  public var interfaces: [String]
  public var globalARP: Int
+ /// Сколько устройств нашлось службами Bonjour — независимо от таблицы ARP.
+ public var bonjour: Int
 }
 
  /// Сканирование локальной сети из самого приложения: без сервера, без root.
@@ -355,20 +358,44 @@ public enum LANScan {
    if name != nil, !keys.isEmpty { break }
   }
 
+  // Bonjour работает независимо от таблицы ARP: службы объявляют сами
+  // устройства, и этот путь вызывает системный запрос доступа к сети.
+  progress("Поиск через Bonjour")
+  let bonjour = await LANBrowse.devices(timeout: 3.5)
+  for device in bonjour {
+   if !device.ip.isEmpty, var existing = merged[device.ip] {
+    existing.name = existing.name ?? device.name
+    existing.vendor = existing.vendor ?? device.vendor
+    merged[device.ip] = existing
+   } else if device.ip.isEmpty, let name = device.name, !name.isEmpty {
+    merged["name:" + name] = device
+   } else {
+    merged[device.ip] = merged[device.ip] ?? device
+   }
+  }
+
   guard !merged.isEmpty else {
-   progress("Готово: 0 устройств; записей в ARP всего " + String(global))
-   return report([], scanned.joined(separator: " · "), probed, matchedTotal, denied)
+   progress("Готово: 0 устройств; ARP " + String(global) + ", Bonjour " + String(bonjour.count))
+   return LANScanReport(devices: [], interface: name ?? "все сети",
+                        subnet: scanned.joined(separator: " · "), probed: probed,
+                        arpEntries: matchedTotal, denied: denied,
+                        elapsed: Date().timeIntervalSince(started),
+                        interfaces: all.map { $0.subtitle }, globalARP: global,
+                        bonjour: bonjour.count)
   }
 
   var devices = Array(merged.values)
-  let resolved = names(for: devices.map { $0.ip }.prefix(24).map { $0 })
-  for idx in devices.indices { devices[idx].name = resolved[devices[idx].ip] }
+  let numbered = devices.map { $0.ip }.filter { !$0.isEmpty }
+  let resolved = names(for: Array(numbered.prefix(24)))
+  for idx in devices.indices {
+   if let name = resolved[devices[idx].ip], !devices[idx].ip.isEmpty { devices[idx].name = name }
+  }
   progress("Проверяю порты: " + (ports.isEmpty ? "не выбраны" : ports.map(String.init).joined(separator: ",")))
   if !ports.isEmpty {
    let snapshot = devices
    var portsByHost: [String: [Int]] = [:]
    await withTaskGroup(of: (String, Int, Bool).self) { group in
-    for device in snapshot {
+    for device in snapshot where !device.ip.isEmpty {
      for port in ports {
       group.addTask { (device.ip, port, portOpen(device.ip, port: port)) }
      }
@@ -380,8 +407,16 @@ public enum LANScan {
    }
    for idx in devices.indices { devices[idx].ports = (portsByHost[devices[idx].ip] ?? []).sorted() }
   }
-  devices.sort { $0.sortKey < $1.sortKey }
-  progress("Готово: " + String(devices.count) + " устройств")
-  return report(devices, scanned.joined(separator: " · "), probed, matchedTotal, denied)
+  devices.sort { left, right in
+   if left.ip.isEmpty != right.ip.isEmpty { return !left.ip.isEmpty }
+   return left.sortKey < right.sortKey
+  }
+  progress("Готово: " + String(devices.count) + " устройств, из них Bonjour " + String(bonjour.count))
+  return LANScanReport(devices: devices, interface: name ?? "все сети",
+                       subnet: scanned.joined(separator: " · "), probed: probed,
+                       arpEntries: matchedTotal, denied: denied,
+                       elapsed: Date().timeIntervalSince(started),
+                       interfaces: all.map { $0.subtitle }, globalARP: global,
+                       bonjour: bonjour.count)
  }
 }

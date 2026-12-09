@@ -80,6 +80,7 @@ import MacdirCore
    } else if report.devices.isEmpty {
     self.status = "Никто не ответил: " + report.subnet + " · опрошено " + String(report.probed)
      + " · ARP " + String(report.arpEntries) + " · всего в ARP " + String(report.globalARP)
+     + " · Bonjour " + String(report.bonjour)
      + (report.interfaces.count > 1 ? " · сетей " + String(report.interfaces.count) : "")
    } else {
     self.status = "Устройств: " + String(report.devices.count) + " · " + report.subnet
@@ -155,8 +156,11 @@ struct LANPanel: View {
       if !model.access.isEmpty {
        Text("Доступ: " + model.access)
       }
-      if let report = model.report, report.globalARP == 0 {
-       Text("В системной таблице ARP нет ни одной записи — значит сеть ещё не видела соседей: проверьте разрешение «Локальная сеть» и что Mac подключён к Wi-Fi или кабелю, а не только к VPN.")
+      if let report = model.report, report.globalARP == 0, report.bonjour == 0 {
+       Text("Ни таблица ARP, ни службы Bonjour ничего не отдали: macOS не даёт приложению видеть локальную сеть. Нажмите «Настройки…» и включите diakitw в разделе «Локальная сеть», затем «Проверить доступ».")
+      }
+      if let report = model.report, report.globalARP == 0, report.bonjour > 0 {
+       Text("Службы Bonjour отвечают, а ARP система не отдаёт — устройства показаны как найдены по именам, без адресов и портов.")
       }
       if let report = model.report, report.interfaces.isEmpty {
        Text("Подходящей сети не нашлось: активны только туннели (VPN) или адреса 169.254.*. Отключите VPN или подключитесь к сети.")
@@ -197,7 +201,7 @@ struct LANPanel: View {
   VStack(spacing: 0) {
    Divider().opacity(0.35)
    HStack(spacing: 10) {
-    Text(device.ip).font(.system(size: 12, design: .monospaced))
+    Text(device.ip.isEmpty ? "—" : device.ip).font(.system(size: 12, design: .monospaced))
      .frame(width: 120, alignment: .leading)
     Text(device.mac ?? "—").font(.system(size: 12, design: .monospaced)).foregroundStyle(.secondary)
      .frame(width: 150, alignment: .leading)
