@@ -121,7 +121,7 @@ public enum LANBrowse {
   guard getaddrinfo(host, nil, &hints, &info) == 0, let first = info else { return nil }
   defer { freeaddrinfo(info) }
   var buffer = [CChar](repeating: 0, count: Int(NI_MAXHOST))
-  let raw = first.pointee.ai_addr
+  guard let raw = first.pointee.ai_addr else { return nil }
   var address = raw.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee.sin_addr }
   guard inet_ntop(AF_INET, &address, &buffer, socklen_t(buffer.count)) != nil else { return nil }
   let text = String(cString: buffer)
