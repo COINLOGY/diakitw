@@ -433,8 +433,17 @@ enum ServerCardStyle: String, CaseIterable, Identifiable {
 struct MacdirRootView: View {
  @ObservedObject var model: Model
  @StateObject private var servers = ServersModel()
- @State private var zoom = 1.0
+ /// Последний выставленный масштаб. Хранится в UserDefaults, потому что
+ /// раньше он сбрасывался при каждом изменении размера окна и смене раздела.
+ @State private var zoom = MacdirRootView.storedZoom()
+ /// true — масштаб подбирается под окно; false — владелец задал его вручную,
+ /// и менять его без его команды нельзя.
+ @State private var autoFit = UserDefaults.standard.object(forKey: "window.autoFit") as? Bool ?? true
  @State private var viewport = CGSize.zero
+
+ static func storedZoom() -> Double {
+  WindowZoom.clamp(UserDefaults.standard.object(forKey: "window.zoom") as? Double ?? 1)
+ }
 
  private var editingText: Bool {
   NSApp.keyWindow?.firstResponder is NSTextView || NSApp.keyWindow?.firstResponder is NSTextField
@@ -447,13 +456,30 @@ struct MacdirRootView: View {
    ? CGSize(width: servers.selectedServerID == nil ? 1440 : 1180, height: 780)
    : (servers.section == 2 ? CGSize(width: 1180, height: 780) : CGSize(width: 1180, height: 800))
  }
- private func fit() {
-  zoom = WindowZoom.fit(width: viewport.width, height: viewport.height,
-   minimumWidth: designSize.width, minimumHeight: designSize.height)
+ private func remember(_ value: Double, autoFit: Bool) {
+  let clamped = WindowZoom.clamp(value)
+  guard clamped != zoom || self.autoFit != autoFit else { return }
+  zoom = clamped
+  self.autoFit = autoFit
+  UserDefaults.standard.set(clamped, forKey: "window.zoom")
+  UserDefaults.standard.set(autoFit, forKey: "window.autoFit")
  }
- private func resize(_ size: CGSize) { viewport = size; fit() }
- private func step(_ direction: Int) { if !editingText && !shortcutsBlocked { zoom = WindowZoom.step(zoom, direction: direction) } }
- private func resetZoom() { if !editingText && !shortcutsBlocked { zoom = 1 } }
+ private func fit() {
+  remember(WindowZoom.fit(width: viewport.width, height: viewport.height,
+                          minimumWidth: designSize.width, minimumHeight: designSize.height),
+           autoFit: true)
+ }
+ /// Пересчёт только в режиме «по размеру»: ручной масштаб не трогаем.
+ private func fitIfNeeded() { if autoFit { fit() } }
+ private func resize(_ size: CGSize) { viewport = size; fitIfNeeded() }
+ private func step(_ direction: Int) {
+  guard !editingText, !shortcutsBlocked else { return }
+  remember(WindowZoom.step(zoom, direction: direction), autoFit: false)
+ }
+ private func resetZoom() {
+  guard !editingText, !shortcutsBlocked else { return }
+  remember(1, autoFit: false)
+ }
  private var zoomToolbar: some View {
   HStack(spacing: 6) {
    Button("−") { step(-1) }.keyboardShortcut("-", modifiers: .command)
@@ -494,9 +520,9 @@ struct MacdirRootView: View {
    }
   }
   .tint(.cyan).controlSize(.large)
-  .onChange(of: servers.section) { _, _ in fit() }
-  .onChange(of: servers.selectedServerID) { _, _ in fit() }
-  .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeScreenNotification)) { _ in fit() }
+  .onChange(of: servers.section) { _, _ in fitIfNeeded() }
+  .onChange(of: servers.selectedServerID) { _, _ in fitIfNeeded() }
+  .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeScreenNotification)) { _ in fitIfNeeded() }
   // Опрос идёт всё время, пока приложение запущено: смена раздела, потеря
   // фокуса и свёрнутое окно историю не обрывают, если включён сбор в фоне.
   .onAppear { servers.setVisible(true) }

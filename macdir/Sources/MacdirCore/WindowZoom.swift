@@ -8,6 +8,12 @@ public enum WindowZoom {
   guard width.isFinite, height.isFinite, minimumWidth > 0, minimumHeight > 0 else { return minimum }
   return max(minimum, min(maximum, width / minimumWidth, height / minimumHeight))
  }
+ /// Ограничение сохранённого значения: испорченный UserDefaults не должен
+ /// привести к нечитаемому масштабу.
+ public static func clamp(_ value: Double) -> Double {
+  guard value.isFinite else { return 1 }
+  return max(minimum, min(maximum, value))
+ }
  public static func step(_ value: Double, direction: Int) -> Double {
   max(minimum, min(maximum, (value * 10 + Double(direction)).rounded() / 10))
  }
