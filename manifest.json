@@ -1,13 +1,13 @@
 {
   "schema_version": 1,
   "product": "diakitw",
-  "release": "1.1.3 (предрелиз) · Android / Windows / Linux / macOS; iOS не публикуется",
+  "release": "1.1.4 · Android / Windows / Linux / macOS; iOS не публикуется",
   "repository": "COINLOGY/diakitw",
   "published": true,
   "license": "MIT — собственный код; сторонние лицензии сохранены.",
-  "prerelease": true,
-  "distribution_revision": "113-preview",
-  "changes": "diakitw 1.1.3: первый выпуск новой линии. macOS — измеренная история парка серверов за час, подписи осей и подсказки под курсором, оповещения по переходам, история диска и аптайма, экспорт CSV, адрес выхода в меню-баре, интервал опроса 5–60 с с переиспользованием SSH. Android — карта и геолокация, верные окна, User-Agent и лимит провайдера. Windows и Linux — портативные сборки. Подписи издателей Windows и macOS не получены; iOS только компилируется.",
+  "prerelease": false,
+  "distribution_revision": "114",
+  "changes": "diakitw 1.1.4: раздел «Устройства в сети» ищет соседей через Bonjour (mDNS) — AirPlay, Chromecast, принтеры, SMB, SSH, HomeKit, камеры; видны имена, адреса приводятся к IPv4, сам Mac не показывается; можно выбрать сеть и порты для короткой пробы, в статусе видна диагностика ARP и Bonjour. Масштаб окна запоминается и не сбрасывается при изменении размера и смене разделов. В панели обновлений показан ожидаемый SHA-256 файла для ручной сверки. Подписи издателей macOS и Windows не получены; iOS только компилируется.",
   "packaging": "Пять основных файлов для четырёх ОС; iOS не публикуется.",
   "platforms": [
     {
@@ -19,13 +19,13 @@
       "signing": "Ad-hoc; Developer ID и нотариализации нет. Gatekeeper может отклонить.",
       "runtime": "CI собрал DMG, проверил архитектуру и ad-hoc подпись; прохождение Gatekeeper не проверено.",
       "warning": "Без Developer ID/notarization: установка может быть заблокирована Gatekeeper.",
-      "filename": "diakitw-1.1.3-macos-arm64.dmg",
-      "size_bytes": 2070734,
-      "sha256": "ea64e80d9d11065761ad6954210ac4c57e09e00b2cfece0cf0a65483f7e65e60",
-      "url": "https://github.com/COINLOGY/diakitw/releases/download/v1.1.3/diakitw-1.1.3-macos-arm64.dmg",
-      "version": "1.1.3",
-      "displayVersion": "1.1.3",
-      "build": 113
+      "filename": "diakitw-1.1.4-macos-arm64.dmg",
+      "size_bytes": 2410097,
+      "sha256": "00cb18b46d5286df904d76aa41cefe6617c4df5e5cb42b5afddd9e8545e2c0f2",
+      "url": "https://github.com/COINLOGY/diakitw/releases/download/v1.1.4/diakitw-1.1.4-macos-arm64.dmg",
+      "version": "1.1.4",
+      "displayVersion": "1.1.4",
+      "build": 114
     },
     {
       "id": "mac-intel",
@@ -36,13 +36,13 @@
       "signing": "Ad-hoc; Developer ID и нотариализации нет. Gatekeeper может отклонить.",
       "runtime": "CI собрал DMG, проверил архитектуру и ad-hoc подпись; запуск на физическом Intel Mac не проверен.",
       "warning": "Без Developer ID/notarization: установка может быть заблокирована Gatekeeper.",
-      "filename": "diakitw-1.1.3-macos-x86_64.dmg",
-      "size_bytes": 2221420,
-      "sha256": "81c1fa9bf979a27b43d5744bb85a1bfaaeb1aa7b903d48d83cc7507e69745b65",
-      "url": "https://github.com/COINLOGY/diakitw/releases/download/v1.1.3/diakitw-1.1.3-macos-x86_64.dmg",
-      "version": "1.1.3",
-      "displayVersion": "1.1.3",
-      "build": 113
+      "filename": "diakitw-1.1.4-macos-x86_64.dmg",
+      "size_bytes": 2594170,
+      "sha256": "19af8a145447ccc32e785708d4e7f29e0b40a236d3ca9660972b72d7c76d7e58",
+      "url": "https://github.com/COINLOGY/diakitw/releases/download/v1.1.4/diakitw-1.1.4-macos-x86_64.dmg",
+      "version": "1.1.4",
+      "displayVersion": "1.1.4",
+      "build": 114
     },
     {
       "id": "android",
@@ -53,13 +53,13 @@
       "signing": "Подписан релизным ключом линии 1.0.x.",
       "runtime": "CI собрал подписанный APK, установил и запустил офлайн на эмуляторе.",
       "warning": "С версии 0.5.x установка поверх невозможна.",
-      "filename": "diakitw-android-1.1.3.apk",
+      "filename": "diakitw-android-1.1.4.apk",
       "size_bytes": 135951,
-      "sha256": "f8c3cea437e80f4cd731425dd7514bb021676c266f4829bb27726d95b791bbd7",
-      "url": "https://github.com/COINLOGY/diakitw/releases/download/v1.1.3/diakitw-android-1.1.3.apk",
-      "version": "1.1.3",
-      "displayVersion": "1.1.3",
-      "build": 113
+      "sha256": "d6360b04be9cacc85226b74caa4deb491e27de71031d69ebb516fed08ba96eec",
+      "url": "https://github.com/COINLOGY/diakitw/releases/download/v1.1.4/diakitw-android-1.1.4.apk",
+      "version": "1.1.4",
+      "displayVersion": "1.1.4",
+      "build": 114
     },
     {
       "id": "windows",
@@ -70,13 +70,13 @@
       "signing": "Нет Authenticode.",
       "runtime": "CI собрал архив и сверил состав; установка на физической машине не проверена.",
       "warning": "SmartScreen может предупредить о неизвестном издателе.",
-      "filename": "diakitw-1.1.3-windows-x64.zip",
-      "size_bytes": 158460387,
-      "sha256": "bbe81f75447b295e8bce868730bcc55b59cc0c5a5c6d79c6933968a725f12c13",
-      "url": "https://github.com/COINLOGY/diakitw/releases/download/v1.1.3/diakitw-1.1.3-windows-x64.zip",
-      "version": "1.1.3",
-      "displayVersion": "1.1.3",
-      "build": 113
+      "filename": "diakitw-1.1.4-windows-x64.zip",
+      "size_bytes": 158460394,
+      "sha256": "e92380afebe6dd67c39fcea683f8b623716d46d17e042ab77a2c96a155101fab",
+      "url": "https://github.com/COINLOGY/diakitw/releases/download/v1.1.4/diakitw-1.1.4-windows-x64.zip",
+      "version": "1.1.4",
+      "displayVersion": "1.1.4",
+      "build": 114
     },
     {
       "id": "linux",
@@ -87,13 +87,13 @@
       "signing": "Не подписывается.",
       "runtime": "CI собрал архив и сверил состав; запуск на чистой системе не проверен.",
       "warning": "Запускайте без отключения sandbox.",
-      "filename": "diakitw-1.1.3-linux-x64.tar.gz",
-      "size_bytes": 124397702,
-      "sha256": "91da10a789d8194eaf7c7a7573bc785aa92c50689b65f90eca33d4b36126a815",
-      "url": "https://github.com/COINLOGY/diakitw/releases/download/v1.1.3/diakitw-1.1.3-linux-x64.tar.gz",
-      "version": "1.1.3",
-      "displayVersion": "1.1.3",
-      "build": 113
+      "filename": "diakitw-1.1.4-linux-x64.tar.gz",
+      "size_bytes": 124397982,
+      "sha256": "70be2c00e33ac242376683d9a0d83746e33352a5a4193f546bce6ccfeb896554",
+      "url": "https://github.com/COINLOGY/diakitw/releases/download/v1.1.4/diakitw-1.1.4-linux-x64.tar.gz",
+      "version": "1.1.4",
+      "displayVersion": "1.1.4",
+      "build": 114
     }
   ]
 }
