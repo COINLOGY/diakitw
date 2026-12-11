@@ -22,7 +22,7 @@ class Unified111Candidate(unittest.TestCase):
     def test_android_package_version(self):
         source = (ROOT / "diakitw-android/app/build.gradle").read_text()
         self.assertRegex(source, r"\bversionCode\s+114\b")
-        self.assertRegex(source, r"\bversionName\s+['\"]1\.1\.3['\"]")
+        self.assertRegex(source, r"\bversionName\s+['\"]1\.1\.4['\"]")
 
     def test_desktop_package_versions(self):
         for path in (

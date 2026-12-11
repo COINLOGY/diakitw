@@ -10,14 +10,14 @@ test('111 metadata and visible version agree, with Windows PE fixed and string v
  const app=require('../app/package.json'),build=require('../package.json');
  assert.equal(app.version,'1.1.4');assert.equal(app.displayVersion,'1.1.4');assert.equal(app.build,114);assert.equal(build.version,'1.1.4');
  const lock=require('../package-lock.json');assert.equal(lock.version,'1.1.4');assert.equal(lock.packages[''].version,'1.1.4');
- assert.match(html,/diakitw 1\.1\.3/);
+ assert.match(html,/diakitw 1\.1\.4/);
  const builder=fs.readFileSync('scripts/build-v111.mjs','utf8');
  const pe=fs.readFileSync('scripts/normalize-pe-v111.mjs','utf8');
  const verify=fs.readFileSync('scripts/verify-bundles-v111.mjs','utf8');
- for(const source of [builder,pe,verify])assert.match(source,/1\.1\.3/);
- assert.match(builder,/buildVersion:'1\.1\.3\.113'/);
+ for(const source of [builder,pe,verify])assert.match(source,/1\.1\.4/);
+ assert.match(builder,/buildVersion:'1\.1\.4\.113'/);
  assert.match(pe,/setFileVersion\(1,0,7,111,0\)/);
- assert.match(verify,/FileVersion==='1\.1\.3\.113'/);
+ assert.match(verify,/FileVersion==='1\.1\.4\.113'/);
 });
 
 test('compact layout groups existing measured resources with network, then disk and honest explorer',()=>{
