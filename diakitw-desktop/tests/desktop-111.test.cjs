@@ -57,7 +57,9 @@ test('bundle verifier hashes nested runtime dependencies, not directories as fil
 test('111 candidate workflow binds exact source SHA, preserves archive modes and never publishes',()=>{
  const w=workflow();
  for(const s of ['feat/release-111-candidate','npm test','build-v111.mjs win32','build-v111.mjs linux','normalize-pe-v111.mjs','verify-bundles-v111.mjs','verify-upstream-v111.py','archive-v111.py','verify-archives-v111.py','source-commit.txt','GITHUB_SHA','diakitw-1.1.4-windows-x64.zip','diakitw-1.1.4-linux-x64.tar.gz','release-manifest-1.1.4.json'])assert.ok(w.includes(s),s);
- assert.match(w,/if: github\.ref == 'refs\/heads\/feat\/release-111-candidate'/);
+ // Сборка допускается на любой ветке выпуска: кандидат 114 не обязан жить на
+// прежней ветке 111-й линии.
+assert.match(w,/if: startsWith\(github\.ref, 'refs\/heads\/feat\/release-'\)/);
  assert.doesNotMatch(w,/gh release |overwrite: true|git push|pages|feed\.json/);
  const archive=fs.readFileSync('scripts/archive-v111.py','utf8');
  assert.match(archive,/README-CANDIDATE\.txt/);assert.match(archive,/EXE неподписан/);assert.match(archive,/tarfile\.open/);
