@@ -3,13 +3,13 @@ import Foundation
 enum Dial {
     enum Band { case green, blue, red, unknown }
     static func geometry(width: Double, height: Double) -> (radius: Double, centerY: Double, tailClearance: Double) {
-        let radius = max(0, min((width-36)/2, (height-40)/(1+hypot(21,4)/114)))
-        return (radius, radius+22, radius*hypot(21,4)/114)
+        let radius = max(0, min((width-36)/2, (height-40)/(1+hypot(21,4)/115)))
+        return (radius, radius+22, radius*hypot(21,4)/115)
     }
     // Approved expressive-v4 straight-tail SVG, offsets from pivot (150,146).
     static func needle(fraction: Double?, radius: Double) -> [(x: Double, y: Double)] {
         guard let f = fraction, f.isFinite, (0...1).contains(f), radius.isFinite, radius > 0 else { return [] }
-        let a = Double.pi*f, scale = radius/114
+        let a = Double.pi*f, scale = radius/115
         let points: [(Double, Double)] = [(-99,0),(0,-10),(21,-4),(21,4),(0,10)]
         return points.map { x,y in ((x*cos(a)-y*sin(a))*scale, (x*sin(a)+y*cos(a))*scale) }
     }

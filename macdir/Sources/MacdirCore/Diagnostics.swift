@@ -11,10 +11,17 @@ public struct DiagnosticPlan: Codable {
  public let stages: [DiagnosticStage]
  public init(presetID: String, modes: [String], limits: DiagnosticLimits) {
   self.presetID = presetID
-  stages = ["cpu", "ram", "gpu"].filter { modes.contains($0) }.map { DiagnosticStage(mode: $0, limits: limits) }
+  // Порядок этапов задан здесь: краш-тест — один этап, он идёт последним.
+  stages = ["cpu", "ram", "gpu", "stress"].filter { modes.contains($0) }.map { DiagnosticStage(mode: $0, limits: limits) }
  }
  public static func preset(_ id: String) -> DiagnosticPlan {
-  DiagnosticPlan(presetID: id, modes: id == "memory" ? ["ram"] : id == "graphics" ? ["gpu"] : ["cpu", "ram", "gpu"], limits: DiagnosticLimits(seconds: id == "memory" ? 10 : 5, duty: 10, mebibytes: id == "memory" ? 32 : 16))
+  if id == "stress" {
+   // Один этап: рабочий процесс сам грузит все ядра, память и GPU одновременно.
+   return DiagnosticPlan(presetID: id, modes: ["stress"],
+                         limits: DiagnosticLimits(seconds: 120, duty: 100,
+                                                  mebibytes: 1024, stress: true))
+  }
+  return DiagnosticPlan(presetID: id, modes: id == "memory" ? ["ram"] : id == "graphics" ? ["gpu"] : ["cpu", "ram", "gpu"], limits: DiagnosticLimits(seconds: id == "memory" ? 10 : 5, duty: 10, mebibytes: id == "memory" ? 32 : 16))
  }
  public var workSeconds: Int { stages.reduce(0) { $0 + $1.limits.seconds } }
  // Per stage: runner timeout +1s, escalation 0.3s, polling/scheduling allowance 0.2s.
@@ -50,7 +57,7 @@ public struct DiagnosticWorkerFacts: Codable {
  public let mode: String, status: String
  public let batches: Int, verified: Int, errors: Int, allocatedBytes: Int
  public let checksum: String, elapsed: Double, device: String
- var valid: Bool { ["cpu", "ram", "gpu"].contains(mode) && batches >= 0 && verified >= 0 && errors >= 0 && allocatedBytes >= 0 && elapsed.isFinite && elapsed >= 0 && UInt64(checksum) != nil }
+ var valid: Bool { ["cpu", "ram", "gpu", "stress"].contains(mode) && batches >= 0 && verified >= 0 && errors >= 0 && allocatedBytes >= 0 && elapsed.isFinite && elapsed >= 0 && UInt64(checksum) != nil }
 }
 public struct DiagnosticRunReport: Codable, Identifiable {
  public var id: UUID { stage.id }
@@ -147,12 +154,26 @@ public struct DiagnosticLimits: Codable {
  public let seconds: Int
  public let duty: Int
  public let mebibytes: Int
- public init(seconds: Int = 5, duty: Int = 10, mebibytes: Int = 16) {
-  self.seconds = min(30, max(1, seconds))
-  self.duty = min(25, max(1, duty))
-  self.mebibytes = min(64, max(1, mebibytes))
+ /// Только для нагрузочного краш-теста: широкие пределы, все ядра и память.
+ /// Обычные тесты остаются в прежних узких рамках, чтобы нельзя было случайно
+ /// запустить тяжёлую нагрузку «короткой проверкой после ремонта».
+ public let stress: Bool
+ /// 0 — по числу активных ядер (решает рабочий процесс).
+ public let threads: Int
+ public init(seconds: Int = 5, duty: Int = 10, mebibytes: Int = 16,
+             stress: Bool = false, threads: Int = 0) {
+  self.stress = stress
+  self.seconds = min(stress ? 600 : 30, max(stress ? 10 : 1, seconds))
+  self.duty = min(stress ? 100 : 25, max(1, duty))
+  self.mebibytes = min(stress ? 4096 : 64, max(1, mebibytes))
+  self.threads = min(64, max(0, threads))
  }
- public static func allowedBytes(requested: Int, available: UInt64) -> Int {
-  Int(min(UInt64(max(0, min(requested, 64 * 1048576))), available / 8))
+ public static func allowedBytes(requested: Int, available: UInt64, stress: Bool = false) -> Int {
+  // Обычный тест берёт не больше 1/8 свободного и 64 МиБ. Краш-тест — не больше
+  // 1/4 свободного и 4 ГиБ: остальное система забирает себе, иначе машина
+  // уходит в своп и тест перестаёт что-либо измерять.
+  let cap = stress ? 4096 * 1048576 : 64 * 1048576
+  let share: UInt64 = stress ? 4 : 8
+  return Int(min(UInt64(max(0, min(requested, cap))), available / share))
  }
 }

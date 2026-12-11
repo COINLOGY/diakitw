@@ -5,6 +5,98 @@ import MacdirCore
 
 // Dedicated executable: no GUI, network, filesystem scan or persistence.
 let a = CommandLine.arguments
+// Краш-тест: шесть аргументов после имени программы (режим, секунды, duty,
+// МиБ, потоков, pid родителя). Отдельная ветка, чтобы обычные тесты сохранили
+// прежние узкие пределы и не могли случайно запустить тяжёлую нагрузку.
+if a.count == 7 && a[1] == "stress" {
+ guard let seconds = Int(a[2]), (10...600).contains(seconds),
+       let duty = Int(a[3]), (10...100).contains(duty),
+       let mib = Int(a[4]), (64...4096).contains(mib),
+       let threads = Int(a[5]), (1...64).contains(threads),
+       let parent = Int32(a[6]), parent > 1, getppid() == parent else { exit(64) }
+ let start = ProcessInfo.processInfo.systemUptime
+ let deadline = start + Double(seconds)
+ let grace = duty < 100 ? Double(100 - duty) / Double(duty) : 0
+ var batches = 0, verified = 0, errors = 0, allocated = 0
+ var checksum: UInt64 = 0
+ var deviceName = "CPU×\(threads)"
+ let lock = NSLock()
+ func stop() -> Bool {
+  let thermal = ProcessInfo.processInfo.thermalState
+  if thermal == .serious || thermal == .critical { _exit(75) }
+  return ProcessInfo.processInfo.systemUptime >= deadline
+ }
+ func finishStress(_ status: String, code: Int32) -> Never {
+  let result: [String: Any] = ["mode": "stress", "status": status, "batches": batches,
+   "verified": verified, "errors": errors, "allocatedBytes": allocated,
+   "checksum": String(checksum), "elapsed": ProcessInfo.processInfo.systemUptime - start,
+   "device": deviceName]
+  if let data = try? JSONSerialization.data(withJSONObject: result, options: [.sortedKeys]),
+     let text = String(data: data, encoding: .utf8) { print(text) }
+  exit(code)
+ }
+ // Сторож: родитель, нагрев и дедлайн проверяются независимо от нагрузки.
+ DispatchQueue.global(qos: .utility).async {
+  while true {
+   if getppid() != parent { _exit(74) }
+   let thermal = ProcessInfo.processInfo.thermalState
+   if thermal == .serious || thermal == .critical { _exit(75) }
+   if ProcessInfo.processInfo.systemUptime >= deadline + 1.0 { _exit(76) }
+   usleep(20_000)
+  }
+ }
+ if ProcessInfo.processInfo.thermalState == .serious || ProcessInfo.processInfo.thermalState == .critical { finishStress("thermal-before-start", code: 75) }
+ // Память: не больше запрошенного, не больше 4 ГиБ и не больше четверти свободной.
+ let requested = DiagnosticLimits.allowedBytes(requested: mib * 1048576, available: availableBytes(), stress: true)
+ guard requested >= 16 * 1048576, let memory = malloc(requested) else { finishStress("unavailable-memory", code: 69) }
+ allocated = requested
+ let pointer = memory.bindMemory(to: UInt8.self, capacity: allocated)
+ // Ядра: все потоки считают одновременно, пока не выйдет общий дедлайн.
+ let group = DispatchGroup()
+ for index in 0..<threads {
+  group.enter()
+  DispatchQueue.global(qos: .userInitiated).async {
+   var localChecksum: UInt64 = 0
+   var rounds = 0
+   var localErrors = 0
+   while !stop() {
+    let seed = UInt64(index &* 2654435761 &+ rounds)
+    let batch = DiagnosticWork.cpu(seed: seed, count: 16384, cancelled: stop)
+    if batch.cancelled { break }
+    if !DiagnosticWork.cpuMatches(checksum: batch.checksum, seed: seed, count: 16384) { localErrors += 1 }
+    localChecksum = localChecksum &+ batch.checksum
+    rounds += 1
+    // Пауза между раундами задаёт скважность и для ядер, а не только для памяти.
+    if grace > 0 { usleep(useconds_t(grace * 1000)) }
+   }
+   lock.lock()
+   batches += rounds; verified += rounds * 16384; errors += localErrors
+   checksum = checksum &+ localChecksum
+   lock.unlock()
+   group.leave()
+  }
+ }
+ // Основной поток всё это время гоняет память: запись, чтение, сверка.
+ var offset = 0
+ var round = 0
+ while !stop() {
+  let chunk = UnsafeMutableBufferPointer(start: pointer.advanced(by: offset), count: min(262144, allocated - offset))
+  let seed: UInt8 = round % 2 == 0 ? 0xAA : 0x55
+  if !DiagnosticWork.fill(chunk, seed: seed, cancelled: stop) { break }
+  let checked = DiagnosticWork.verify(chunk, seed: seed, cancelled: stop)
+  lock.lock(); verified += checked.operations; errors += checked.errors; lock.unlock()
+  offset += chunk.count
+  if offset >= allocated { offset = 0 }
+  round += 1
+  lock.lock(); batches += 1; lock.unlock()
+  if grace > 0 { usleep(useconds_t(grace * 1000)) }
+ }
+ group.wait()
+ free(memory)
+ let failed = errors > 0
+ finishStress(failed ? "verification-error" : (verified > 0 ? "completed" : "no-work"),
+              code: failed || verified == 0 ? 70 : 0)
+}
  guard a.count == 6, ["cpu", "ram", "gpu"].contains(a[1]),
  let seconds = Int(a[2]), (1...30).contains(seconds),
  let duty = Int(a[3]), (1...25).contains(duty),

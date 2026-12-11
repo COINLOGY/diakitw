@@ -37,7 +37,7 @@ require('../app/main.cjs').boot({collector,lookup:async()=> ({ip:'203.0.113.44',
     const rect=canvas.getBoundingClientRect(),poly=polygons[0]||[];
     const [x,y,r]=arcs[0],ratio=canvas.width/rect.width;
     let tailAlpha=null;
-    if(p===50){const copy=document.createElement('canvas');copy.width=canvas.width;copy.height=canvas.height;const read=copy.getContext('2d');read.drawImage(canvas,0,0);const pixels=read.getImageData(0,0,copy.width,copy.height).data;tailAlpha=pixels[(Math.round((y+14*r/114)*ratio)*canvas.width+Math.round(x*ratio))*4+3];}
+    if(p===50){const copy=document.createElement('canvas');copy.width=canvas.width;copy.height=canvas.height;const read=copy.getContext('2d');read.drawImage(canvas,0,0);const pixels=read.getImageData(0,0,copy.width,copy.height).data;tailAlpha=pixels[(Math.round((y+14*r/115)*ratio)*canvas.width+Math.round(x*ratio))*4+3];}
     results.push({id:canvas.id||canvas.parentElement.querySelector('h3').textContent,p,poly,w:rect.width,h:rect.height,labels,tailAlpha});
    }
    return results;

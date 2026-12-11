@@ -1,6 +1,6 @@
-# diakitw iOS 1.1.4 (114)
+# diakitw iOS 1.1.5 (115)
 
-User-facing version **1.1.4**. Apple platform metadata and iOS updater identity are **1.1.4**, build **111**. The updater only offers a newer, matching iOS asset when the public feed actually contains one; it does not install unsigned archives.
+User-facing version **1.1.5**. Apple platform metadata and iOS updater identity are **1.1.5**, build **111**. The updater only offers a newer, matching iOS asset when the public feed actually contains one; it does not install unsigned archives.
 
 The battery card reports charge and power state only; iOS battery cycle count is not claimed.
 

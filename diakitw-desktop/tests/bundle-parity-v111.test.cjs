@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const {spawnSync}=require('node:child_process');
 
-test('1.1.4 verifier accepts real packaged Windows and Linux ASAR parity',{skip:!fs.existsSync('bundles-v111/diakitw-linux-x64/resources/app.asar')},()=>{
+test('1.1.5 verifier accepts real packaged Windows and Linux ASAR parity',{skip:!fs.existsSync('bundles-v111/diakitw-linux-x64/resources/app.asar')},()=>{
   const run=spawnSync(process.execPath,['scripts/verify-bundles-v111.mjs'],{encoding:'utf8'});
   assert.equal(run.status,0,run.stderr);
   const report=JSON.parse(fs.readFileSync('evidence/v111/bundles-verification.json'));

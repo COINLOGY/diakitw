@@ -35,10 +35,10 @@ class ExpressiveGeometry(unittest.TestCase):
                 # Exact flat tail and unchanged tip; every edge stays inside the
                 # old maximum radial sweep, despite the wider triangle base.
                 self.assertEqual(p[2][0], p[3][0])
-                for radius in [18, 32, 38, 60, 114, 220]:
+                for radius in [18, 32, 38, 60, 115, 220]:
                     for step in range(101):
                         a = step / 100 * math.pi
-                        scale = max(0, radius-16)/99 if path == MAC else radius/114
+                        scale = max(0, radius-16)/99 if path == MAC else radius/115
                         rotated = [((x*math.cos(a)-y*math.sin(a))*scale,
                                     (x*math.sin(a)+y*math.cos(a))*scale) for x,y in p]
                         self.assertAlmostEqual(math.hypot(*rotated[0]),99*scale)

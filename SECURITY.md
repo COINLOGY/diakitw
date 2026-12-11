@@ -1,6 +1,6 @@
 # Security / Безопасность
 
-1.1.4 is a preview, not a security-certified release. Checksums establish byte
+1.1.5 is a preview, not a security-certified release. Checksums establish byte
 identity, not absence of vulnerabilities/backdoors. No such certification is claimed.
 
 Do not post credentials, SSH configuration, private addresses or unredacted logs

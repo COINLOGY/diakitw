@@ -39,7 +39,7 @@ for width in [112.0,145,180] {
 }
 let reference: [(Double, Double)] = [(-99,0),(0,-10),(21,-4),(21,4),(0,10)]
 for f in [0.0,0.125,0.25,0.5,0.75,0.875,1.0] {
-    let points = Dial.needle(fraction: f, radius: 114)
+    let points = Dial.needle(fraction: f, radius: 115)
     check(points.count == 5, "five-point straight tail")
     let a = Double.pi*f
     for (p, q) in zip(points, reference) {
@@ -48,6 +48,6 @@ for f in [0.0,0.125,0.25,0.5,0.75,0.875,1.0] {
     }
 }
 for f: Double? in [nil, .nan, -.infinity, -1, 1.1] {
-    check(Dial.needle(fraction: f, radius: 114).isEmpty, "unknown no polygon")
+    check(Dial.needle(fraction: f, radius: 115).isEmpty, "unknown no polygon")
 }
 print("PASS: \(checks) geometry/presentation checks")

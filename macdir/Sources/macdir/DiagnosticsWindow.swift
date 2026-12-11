@@ -14,6 +14,12 @@ import MacdirCore
  @Published var includeRAM = true
  @Published var includeGPU = true
  @Published var appleCode = ""
+ // Краш-тест: отдельные, расширенные настройки. Запуск только после явного
+ // подтверждения, потому что это намеренная тяжёлая нагрузка.
+ @Published var stressSeconds = 120
+ @Published var stressThreads = 0
+ @Published var stressMemory = 1024
+ @Published var stressAcknowledged = false
  @Published private(set) var running = false
  @Published private(set) var status = "Готово · открытие окна не запускает нагрузку"
  @Published private(set) var result = ""
@@ -26,17 +32,35 @@ import MacdirCore
  private var token: InternetCancellation?
  private var confirming = false
  var plan: DiagnosticPlan {
-  preset == "custom" ? DiagnosticPlan(presetID: preset, modes: (includeCPU ? ["cpu"] : []) + (includeRAM ? ["ram"] : []) + (includeGPU ? ["gpu"] : []), limits: DiagnosticLimits(seconds: seconds, duty: duty, mebibytes: mebibytes)) : .preset(preset)
+  if preset == "stress" {
+   return DiagnosticPlan(presetID: "stress", modes: ["stress"],
+                         limits: DiagnosticLimits(seconds: stressSeconds, duty: 100,
+                                                  mebibytes: stressMemory, stress: true,
+                                                  threads: stressThreads))
+  }
+  return preset == "custom" ? DiagnosticPlan(presetID: preset, modes: (includeCPU ? ["cpu"] : []) + (includeRAM ? ["ram"] : []) + (includeGPU ? ["gpu"] : []), limits: DiagnosticLimits(seconds: seconds, duty: duty, mebibytes: mebibytes)) : .preset(preset)
  }
  func cancel() { token?.cancel(); if running { status = "Остановка всей последовательности…" } }
  func request(_ mode: String) {
   confirm(DiagnosticPlan(presetID: "single", modes: [mode], limits: DiagnosticLimits(seconds: seconds, duty: duty, mebibytes: mebibytes)))
  }
- func requestSuite() { confirm(plan) }
+ func requestSuite() {
+  if plan.presetID == "stress" && !stressAcknowledged { return }
+  confirm(plan)
+ }
  private func confirm(_ plan: DiagnosticPlan) {
   guard !running, !confirming, !plan.stages.isEmpty else { return }
   confirming = true; defer { confirming = false }
-  let alert = NSAlert(); alert.messageText = "Запустить последовательность?"
+  let alert = NSAlert()
+  if plan.presetID == "stress" {
+   alert.messageText = "Запустить краш-тест?"
+   alert.informativeText = "Это намеренная тяжёлая нагрузка: все выбранные ядра и до \(stressMemory) МиБ памяти одновременно, до \(stressSeconds) с.\n\nМашина заметно нагреется, вентиляторы выйдут на полную, батарея разрядится быстрее, интерфейс может подтормаживать. Сохраните работу и закройте тяжёлые программы.\n\nТест остановится сам при переходе системы в состояние нагрева serious/critical, по тайм-ауту, при закрытии окна или при завершении приложения. Уже выделенную память система освободит после остановки.\n\nЭто не сертификат исправности: троттлинг под нагрузкой — нормальное поведение, а не дефект."
+   alert.addButton(withTitle: "Отмена"); alert.addButton(withTitle: "Запустить краш-тест")
+   guard alert.runModal() == .alertSecondButtonReturn else { return }
+   start(plan)
+   return
+  }
+  alert.messageText = "Запустить последовательность?"
   let stages = plan.stages.map { "\($0.mode.uppercased()): \($0.limits.seconds) с / duty \($0.limits.duty)% / RAM ≤ \($0.limits.mebibytes) МиБ" }.joined(separator: "\n")
   alert.informativeText = stages + "\n\nСуммарный бюджет нагрузки: \(plan.workSeconds) с. Плановый предел ожидания: \(plan.waitBudget) с, включая +1 с внешнего watchdog и 0,5 с завершения на этап; задержки ОС/драйвера не гарантируются.\n\nВозможны нагрев, шум, расход батареи и замедление. Сохраните работу. Duty — не измеренная загрузка. RAM ≤1/8 свободных страниц. Один worker, только последовательное выполнение. Ошибка, недоступность, thermal serious/critical, тайм-аут или Stop отменяют оставшиеся этапы. Закрытие/выход останавливает всю последовательность. Уже отправленную GPU-команду нельзя отозвать. Не сертификат исправности; RAM — буфер, не MemTest; GPU — compute, не FurMark."
   alert.addButton(withTitle: "Отмена"); alert.addButton(withTitle: "Запустить")
@@ -78,7 +102,11 @@ import MacdirCore
     if let helper, FileManager.default.isExecutableFile(atPath: helper.path), remaining > 0 {
      let limits = stage.limits
      let output = await Task.detached(priority: .utility) {
-      InternetProcess.run(executable: helper.path, arguments: [stage.mode, String(limits.seconds), String(limits.duty), String(limits.mebibytes), parent], timeout: min(Double(limits.seconds) + 1, remaining), cancellation: cancellation)
+      // Краш-тесту нужен шестой аргумент — число потоков.
+      let arguments = stage.mode == "stress"
+       ? [stage.mode, String(limits.seconds), String(limits.duty), String(limits.mebibytes), String(limits.threads), parent]
+       : [stage.mode, String(limits.seconds), String(limits.duty), String(limits.mebibytes), parent]
+      return InternetProcess.run(executable: helper.path, arguments: arguments, timeout: min(Double(limits.seconds) + 1, remaining), cancellation: cancellation)
      }.value
      guard self.token === cancellation else { return }
      report = DiagnosticRunReport(stage: stage, reason: output.reason, exitCode: output.status, data: output.stdout, elapsed: ProcessInfo.processInfo.systemUptime - t)
@@ -131,6 +159,15 @@ import MacdirCore
 }
 struct DiagnosticsView: View {
  @ObservedObject var model: DiagnosticsModel
+ static var thermal: String {
+  switch ProcessInfo.processInfo.thermalState {
+  case .nominal: return "норма"
+  case .fair: return "повышен"
+  case .serious: return "высокий — тест остановится"
+  case .critical: return "критический — тест остановится"
+  @unknown default: return "неизвестно"
+  }
+ }
  var body: some View {
   ScrollView {
    VStack(alignment: .leading, spacing: 18) {
@@ -141,12 +178,39 @@ struct DiagnosticsView: View {
      Text("Память / замена платы").tag("memory")
      Text("Графика").tag("graphics")
      Text("Настроить").tag("custom")
+     Text("Краш-тест · все ядра + память").tag("stress")
     }.disabled(model.running)
+    if model.preset == "stress" {
+     VStack(alignment: .leading, spacing: 8) {
+      Label("Тяжёлая нагрузка: машина нагреется и может подтормаживать", systemImage: "exclamationmark.triangle.fill")
+       .font(.callout.bold()).foregroundStyle(.orange)
+      Text("Тест держит выбранные ядра и память под нагрузкой заданное время и смотрит, появятся ли расхождения. Остановится сам при нагреве serious/critical, по тайм-ауту, при закрытии окна или приложения. Это не сертификат исправности.")
+       .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+      HStack(spacing: 12) {
+       Picker("Длительность", selection: $model.stressSeconds) {
+        ForEach([30, 60, 120, 300, 600], id: \.self) { Text("\($0) с").tag($0) }
+       }
+       Picker("Потоков", selection: $model.stressThreads) {
+        Text("все ядра").tag(0)
+        ForEach([1, 2, 4, 8, 16], id: \.self) { Text("\($0)").tag($0) }
+       }
+       Picker("Память", selection: $model.stressMemory) {
+        ForEach([256, 512, 1024, 2048, 4096], id: \.self) { Text("\($0) МиБ").tag($0) }
+       }
+      }.disabled(model.running)
+      Toggle("Понимаю риск: запускаю намеренную нагрузку на свой Mac", isOn: $model.stressAcknowledged)
+       .disabled(model.running)
+      Text("Память ограничена и сверху: не больше 4 ГиБ и не больше четверти свободной. Без галочки запуск заблокирован.")
+       .font(.caption2).foregroundStyle(.secondary)
+     }.padding(10)
+      .background(Color.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 8))
+    }
     if model.preset == "custom" {
      HStack { Toggle("CPU", isOn: $model.includeCPU); Toggle("RAM", isOn: $model.includeRAM); Toggle("GPU", isOn: $model.includeGPU) }.disabled(model.running)
     }
     Text(model.plan.stages.map { "\($0.mode.uppercased()) \($0.limits.seconds) с / \($0.limits.duty)% / ≤\($0.limits.mebibytes) МиБ" }.joined(separator: " → ")).font(.callout)
-    Button("Запустить последовательность…") { model.requestSuite() }.disabled(model.running || model.plan.stages.isEmpty)
+    Button(model.preset == "stress" ? "Запустить краш-тест…" : "Запустить последовательность…") { model.requestSuite() }
+     .disabled(model.running || model.plan.stages.isEmpty || (model.preset == "stress" && !model.stressAcknowledged))
     Text("Ручной отдельный тест / настройки custom:").font(.caption)
     HStack {
      Picker("Время", selection: $model.seconds) { ForEach([1, 5, 10, 30], id: \.self) { Text("\($0) с").tag($0) } }
@@ -163,6 +227,12 @@ struct DiagnosticsView: View {
     if !model.hasMetal { Text("GPU недоступен: нет устройства Metal").foregroundStyle(.secondary) }
     if model.running { ProgressView().controlSize(.small) }
     Text(model.status).font(.headline)
+    if model.running {
+     TimelineView(.periodic(from: .now, by: 1)) { _ in
+      Text("Нагрев системы: " + Self.thermal + " · потоков: " + (model.stressThreads == 0 ? "все ядра" : String(model.stressThreads)))
+       .font(.caption).foregroundStyle(.secondary)
+     }
+    }
     TimelineView(.periodic(from: .now, by: 0.5)) { _ in
      if let start = model.began {
       let elapsed = max(0, (model.ended ?? ProcessInfo.processInfo.systemUptime) - start)
