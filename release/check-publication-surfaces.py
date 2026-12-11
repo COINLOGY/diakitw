@@ -12,7 +12,9 @@ by_id = {p['id']: p for p in m['platforms']}
 cur = by_id['mac-silicon']
 CV = cur['version']
 CB = cur['build']
-assert m['prerelease'] is True and CV in m['release']
+# Признак предрелиза берётся из манифеста: обычный выпуск публикуется в stable.
+assert CV in m['release']
+CHANNEL = 'preview' if m['prerelease'] else 'stable'
 assert set(by_id) == {'mac-silicon', 'mac-intel', 'android', 'windows', 'linux'}
 assert CV in readme and CV in page
 assert 'iOS' in readme and 'iOS' in page and f'-{CV}-ios-' not in readme + page
@@ -21,8 +23,8 @@ for p in by_id.values():
     assert (p['version'], p['displayVersion'], p['build']) == (CV, CV, CB)
     assert p['url'] == base + p['filename'] and len(p['sha256']) == 64 and p['size_bytes'] > 0
     assert any(f'[{p["filename"]}]({p["url"]})' in line and p['sha256'] in line for line in readme.splitlines()), p['filename']
-preview1 = [r for r in v1['releases'] if r['version'] == CV and r['channel'] == 'preview']
-preview2 = [r for r in v2['releases'] if r['version'] == CV and r['channel'] == 'preview']
+preview1 = [r for r in v1['releases'] if r['version'] == CV and r['channel'] == CHANNEL]
+preview2 = [r for r in v2['releases'] if r['version'] == CV and r['channel'] == CHANNEL]
 assert len(preview1) == len(preview2) == 1
 mapping = {'macos-arm64': 'mac-silicon', 'macos-x86_64': 'mac-intel', 'windows-x64': 'windows', 'linux-x64': 'linux'}
 assert set(preview1[0]['assets']) == set(mapping) and set(preview2[0]['assets']) == {'android'}

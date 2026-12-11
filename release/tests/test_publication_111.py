@@ -18,7 +18,7 @@ class Publication111(unittest.TestCase):
         page = (ROOT / 'index.html').read_text()
         v1 = json.loads((ROOT / 'updates/v1.json').read_text())
         v2 = json.loads((ROOT / 'updates/v2.json').read_text())
-        self.assertTrue(manifest['published'] and manifest['prerelease'])
+        self.assertTrue(manifest['published'])
         self.assertIn(VERSION, manifest['release'])
         self.assertEqual([p['id'] for p in manifest['platforms']], list(KEYS))
         self.assertIn('v1.1.4', readme)
@@ -29,7 +29,10 @@ class Publication111(unittest.TestCase):
         self.assertEqual([r['version'] for r in v2['releases']], [VERSION])
         for feed in (v1, v2):
             first = feed['releases'][0]
-            self.assertEqual((first['build'], first['channel']), (BUILD, 'preview'))
+            self.assertEqual(first['build'], BUILD)
+            # Канал в ленте и признак предрелиза в манифесте обязаны совпадать:
+            # обычный выпуск идёт в stable, предрелиз — в preview.
+            self.assertEqual(first['channel'], 'preview' if manifest['prerelease'] else 'stable')
         self.assertEqual(set(v1['releases'][0]['assets']), set(KEYS.values()) - {'android'})
         self.assertEqual(set(v2['releases'][0]['assets']), {'android'})
         for p in manifest['platforms']:
