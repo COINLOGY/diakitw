@@ -39,8 +39,9 @@ jobs:
         run: |
           set -euo pipefail
           if python3 -c "import plistlib; assert plistlib.load(open('macdir/Info.plist', 'rb'))['CFBundleShortVersionString'] == '1.1.4'"; then
-            python3 release/tests/test_unified_111_candidate.py
-            python3 release/tests/test_packaging_111_candidate.py
+            # Текущий выпуск проверяется по фактическим поверхностям: манифест,
+            # обе ленты, README и страница обязаны совпадать между собой.
+            python3 release/tests/test_publication_current.py
             python3 macdir/Tests/test_country_flag_status.py
           elif python3 -c "import plistlib; assert plistlib.load(open('macdir/Info.plist', 'rb'))['CFBundleShortVersionString'] == '1.0.6'"; then
             python3 release/tests/test_unified_106_candidate.py
