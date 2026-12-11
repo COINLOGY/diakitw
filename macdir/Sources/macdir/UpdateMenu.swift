@@ -91,20 +91,26 @@ private struct UpdatePane: View {
     @ObservedObject var checker: UpdateChecker
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("diakitw 1.1.3 (113)").font(.headline)
+            Text("diakitw 1.1.4 (114)").font(.headline)
             Picker("Канал", selection: Binding(get: { checker.channel }, set: { checker.choose($0) })) {
                 Text("Preview").tag("preview"); Text("Stable").tag("stable")
             }.pickerStyle(.segmented)
             Text(checker.status).font(.callout).fixedSize(horizontal: false, vertical: true)
             if let offer = checker.offer {
                 ScrollView { Text(verbatim: offer.notes).frame(maxWidth: .infinity, alignment: .leading) }.frame(maxHeight: 70)
+                Text("Размер: \(offer.size) байт · SHA-256: \(offer.sha256)")
+                    .font(.caption.monospaced()).textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("Перед запуском сверьте файл: shasum -a 256 ~/Downloads/\(offer.url.lastPathComponent)")
+                    .font(.caption2.monospaced()).foregroundStyle(.secondary)
+                    .textSelection(.enabled)
                 HStack {
                     Button("Скачать в браузере") { NSWorkspace.shared.open(offer.url) }
                     Button("Позже") { checker.later() }
                 }
             }
             Button("Проверить обновления") { checker.check() }.disabled(checker.checking)
-            Text("Проверка при каждом новом запуске; при дальнейшей работе активного приложения — раз в 24 ч. GitHub получает обычный HTTPS-запрос без метрик и параметров. Скачивание — только в браузере; установка вручную. Подпись и хеш скачанного файла здесь не проверяются. Без автозамены и перезапуска.")
+            Text("Проверка при каждом новом запуске; при дальнейшей работе активного приложения — раз в 24 ч. GitHub получает обычный HTTPS-запрос без метрик и параметров. Скачивание — только в браузере; установка вручную. Приложение не скачивает и не запускает файл само: ожидаемый размер и SHA-256 показаны выше для ручной сверки. Без автозамены и перезапуска.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }.padding(18).frame(width: 454)
         .onDisappear { checker.cancel() }

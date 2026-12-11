@@ -1,4 +1,4 @@
-// Normalize the Windows PE fixed version; the portable 1.1.3 build is unsigned.
+// Normalize the Windows PE fixed version; the portable 1.1.4 build is unsigned.
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import * as PE from 'pe-library';
@@ -9,7 +9,7 @@ const resources=PE.NtExecutableResource.from(exe);
 const version=RE.Resource.VersionInfo.fromEntries(resources.entries)[0];
 assert.ok(version,'Windows file version resource required');
 const strings=version.getAllLanguagesForStringValues().map(lang=>version.getStringValues(lang));
-assert.ok(strings.some(s=>s.FileVersion==='1.1.3.113'&&s.ProductName==='diakitw'),'Preserve verified version string before rewriting fixed info');
+assert.ok(strings.some(s=>s.FileVersion==='1.1.4.113'&&s.ProductName==='diakitw'),'Preserve verified version string before rewriting fixed info');
 // lang=0 changes numeric VS_FIXEDFILEINFO only and preserves all string tables.
 version.setFileVersion(1,0,7,111,0);
 version.outputToResourceEntries(resources.entries);
@@ -18,4 +18,4 @@ fs.writeFileSync(file,Buffer.from(exe.generate()));
 const fixed=RE.Resource.VersionInfo.fromEntries(PE.NtExecutableResource.from(PE.NtExecutable.from(fs.readFileSync(file))).entries)[0].fixedInfo;
 assert.equal(fixed.fileVersionMS,(1<<16));
 assert.equal(fixed.fileVersionLS,(7<<16)|111);
-console.log('PASS Windows PE fixed version 1.1.3.113');
+console.log('PASS Windows PE fixed version 1.1.4.113');

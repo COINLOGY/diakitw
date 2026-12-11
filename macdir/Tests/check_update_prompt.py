@@ -41,3 +41,9 @@ class PromptWiring(unittest.TestCase):
         self.assertIn('Tests/check_update_prompt.py', build)
 
 if __name__ == '__main__': unittest.main()
+
+# Хеш и размер показываются для ручной сверки: приложение файл не запускает.
+panel = (ROOT / 'Sources/macdir/UpdateMenu.swift').read_text()
+assert 'SHA-256: \\(offer.sha256)' in panel, 'в панели виден ожидаемый хеш'
+assert 'shasum -a 256' in panel, 'есть команда сверки'
+assert 'не скачивает и не запускает файл само' in panel, 'сказано, что приложение не запускает файл'

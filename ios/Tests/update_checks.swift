@@ -31,22 +31,22 @@ final class FixtureProtocol: URLProtocol {
             try UpdateContract.select(d, channel: channel, platform: platform, current: current, currentBuild: build)
         }
         #if os(iOS)
-        require(UpdateContract.version == "1.1.3" && UpdateContract.build == 113, "numeric iOS identity")
+        require(UpdateContract.version == "1.1.4" && UpdateContract.build == 114, "numeric iOS identity")
         #else
-        require(UpdateContract.version == "1.1.3" && UpdateContract.build == 113, "host checks shared macOS identity")
+        require(UpdateContract.version == "1.1.4" && UpdateContract.build == 114, "host checks shared macOS identity")
         #endif
         // A nonnumeric UI label is never a parser version or an invented install offer.
-        let nextRelease = try fixture(version: "1.1.3", build: 113)
-        require(try UpdateContract.select(nextRelease, channel: "preview", platform: "macos-arm64", current: "1.0.0", currentBuild: 100)?.version == "1.1.3", "1.0.0 sees 1.1.3")
-        require(try UpdateContract.select(nextRelease, channel: "preview", platform: "macos-arm64", current: "1.0.1", currentBuild: 101)?.build == 113, "1.0.1 updates to 1.1.3")
-        require(try UpdateContract.select(nextRelease, channel: "preview", platform: "macos-arm64") == nil, "1.1.3 does not self-offer")
-        require(try UpdateContract.select(try fixture(version: "1.1.3", build: 114), channel: "preview", platform: "macos-arm64")?.build == 114, "newer build of same version offered")
-        let nextIOS = try fixture(version: "1.1.3", build: 113, platform: "ios-unsigned")
-        require(try UpdateContract.select(nextIOS, channel: "preview", platform: "ios-unsigned", current: "1.0.4", currentBuild: 104)?.build == 113, "1.0.4 iOS sees matching 111 asset")
+        let nextRelease = try fixture(version: "1.1.4", build: 114)
+        require(try UpdateContract.select(nextRelease, channel: "preview", platform: "macos-arm64", current: "1.0.0", currentBuild: 100)?.version == "1.1.4", "1.0.0 sees 1.1.4")
+        require(try UpdateContract.select(nextRelease, channel: "preview", platform: "macos-arm64", current: "1.0.1", currentBuild: 101)?.build == 114, "1.0.1 updates to 1.1.4")
+        require(try UpdateContract.select(nextRelease, channel: "preview", platform: "macos-arm64") == nil, "1.1.4 does not self-offer")
+        require(try UpdateContract.select(try fixture(version: "1.1.4", build: 114), channel: "preview", platform: "macos-arm64")?.build == 114, "newer build of same version offered")
+        let nextIOS = try fixture(version: "1.1.4", build: 114, platform: "ios-unsigned")
+        require(try UpdateContract.select(nextIOS, channel: "preview", platform: "ios-unsigned", current: "1.0.4", currentBuild: 104)?.build == 114, "1.0.4 iOS sees matching 111 asset")
         #if os(iOS)
-        require(try UpdateContract.select(nextIOS, channel: "preview", platform: "ios-unsigned") == nil, "1.1.3 iOS does not self-offer")
+        require(try UpdateContract.select(nextIOS, channel: "preview", platform: "ios-unsigned") == nil, "1.1.4 iOS does not self-offer")
         #else
-        require(try UpdateContract.select(nextIOS, channel: "preview", platform: "ios-unsigned", current: "1.1.3", currentBuild: 113) == nil, "1.1.3 iOS does not self-offer")
+        require(try UpdateContract.select(nextIOS, channel: "preview", platform: "ios-unsigned", current: "1.1.4", currentBuild: 114) == nil, "1.1.4 iOS does not self-offer")
         #endif
         rejects("letter version") { _ = try UpdateContract.Version("0.5.5a") }
         let androidOnly = try fixture(version: "0.5.5", build: 55, platform: "android")
