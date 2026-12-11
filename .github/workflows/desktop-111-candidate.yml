@@ -1,13 +1,13 @@
 name: Desktop 1.1.4 portable candidates (not a release)
 on:
   push:
-    branches: [feat/release-111-candidate]
+    branches: [feat/release-111-candidate, feat/release-114]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   desktop-candidate:
-    if: github.ref == 'refs/heads/feat/release-111-candidate'
+    if: startsWith(github.ref, 'refs/heads/feat/release-')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     defaults:
