@@ -2,7 +2,7 @@ name: macOS 1.1.5 build-only
 
 on:
   push:
-    branches: [feat/release-111-candidate]
+    branches: [feat/release-111-candidate, feat/macos-115-candidate]
   workflow_dispatch:
     inputs:
       scope:
