@@ -38,7 +38,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if python3 -c "import plistlib; assert plistlib.load(open('macdir/Info.plist', 'rb'))['CFBundleShortVersionString'] == '1.1.4'"; then
+          if python3 -c "import plistlib; assert plistlib.load(open('macdir/Info.plist', 'rb'))['CFBundleShortVersionString'] in ('1.1.4', '1.1.5')"; then
             # Текущий выпуск проверяется по фактическим поверхностям: манифест,
             # обе ленты, README и страница обязаны совпадать между собой.
             python3 release/tests/test_publication_current.py
@@ -68,7 +68,13 @@ jobs:
           # тесты, проверявшие именно наличие этих записей, больше не политика.
           # Текущую политику проверяет тест выпуска: в ленте одна запись и
           # только файлы этого выпуска.
-          python3 release/tests/test_publication_111.py
+          # Stable publication must match the released manifests. Earlier preview-only
+          # assertions are retained for actual preview manifests, not stable candidates.
+          if python3 -c "import json; assert json.load(open('manifest.json'))['prerelease']"; then
+            python3 release/tests/test_publication_111.py
+          else
+            python3 release/tests/test_publication_current.py
+          fi
           node release/check-feed.cjs
           python3 release/check-publication-surfaces.py
           cmp macdir/Sources/MacdirCore/UpdateChecker.swift ios/Sources/UpdateChecker.swift
