@@ -42,6 +42,8 @@ public struct ServerTelemetry: Codable {
  public let swapTotal: Double?; public let swapFree: Double?
  public let diskTotal: Double?; public let diskFree: Double?
  public let uptimeSeconds: Double?
+ public var temperatureCelsius: Double? = nil
+ public var modelCount: Double? = nil
  public let network: [ServerNetwork]; public let services: [ServerService]
  public static func used(_ total: Double?, _ free: Double?) -> Double? { guard let total, let free, total.isFinite, free.isFinite, total >= 0, free >= 0, free <= total else { return nil }; return total - free }
  /// Logical processors reported by the guest OS, not physical cores.
@@ -82,7 +84,7 @@ public struct ServerTelemetry: Codable {
    let state = s["state"] as? String ?? "unknown"
    return ServerService(name: name, state: ["active", "running", "inactive", "failed", "activating", "deactivating", "not-found", "unknown"].contains(state) ? state : "unknown")
   }
-  return Self(sampledAt: number(d["sampled_at"]), cpuPercent: cpu.flatMap { $0 <= 100 ? $0 : nil }, cpuCount: cores.flatMap { $0 > 0 && $0.rounded() == $0 ? $0 : nil }, memoryTotal: number(d["memory_total"]), memoryAvailable: number(d["memory_available"]), swapTotal: number(d["swap_total"]), swapFree: number(d["swap_free"]), diskTotal: number(d["disk_total"]), diskFree: number(d["disk_free"]), uptimeSeconds: number(d["uptime_seconds"]), network: net, services: services)
+  return Self(sampledAt: number(d["sampled_at"]), cpuPercent: cpu.flatMap { $0 <= 100 ? $0 : nil }, cpuCount: cores.flatMap { $0 > 0 && $0.rounded() == $0 ? $0 : nil }, memoryTotal: number(d["memory_total"]), memoryAvailable: number(d["memory_available"]), swapTotal: number(d["swap_total"]), swapFree: number(d["swap_free"]), diskTotal: number(d["disk_total"]), diskFree: number(d["disk_free"]), uptimeSeconds: number(d["uptime_seconds"]), temperatureCelsius: number(d["temperature_celsius"]).flatMap { $0 <= 150 ? $0 : nil }, modelCount: number(d["model_count"]).flatMap { $0.rounded() == $0 && $0 <= 100000 ? $0 : nil }, network: net, services: services)
  }
  private static func number(_ value: Any?) -> Double? { guard let n = value as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID() else { return nil }; let d = n.doubleValue; return d.isFinite && d >= 0 ? d : nil }
  public var preferredInterface: String? { network.first { $0.name.hasPrefix("eth") || $0.name.hasPrefix("en") }?.name ?? network.first { $0.name != "lo" }?.name }

@@ -10,16 +10,16 @@ for root in (ios,):
     assert (info['CFBundleShortVersionString'], info['CFBundleVersion']) == ('1.1.4', '114')
     checker = root / ('Sources/MacdirCore/UpdateChecker.swift' if root == mac else 'Sources/UpdateChecker.swift')
     source = checker.read_text()
-    assert source.count('public static let version = "1.1.4"') == 2
-    assert source.count('public static let build = 114') == 2
-assert 'public static let version = "1.1.4"' in (mac / 'Sources/MacdirCore/UpdateChecker.swift').read_text()
-assert '.applicationVersion: "1.1.4"' in (mac / 'Sources/macdir/main.swift').read_text()
-assert 'diakitw 1.1.4 (114)' in (mac / 'Sources/macdir/UpdateMenu.swift').read_text()
+    assert source.count('public static let version = "1.1.4"') == 1
+    assert source.count('public static let build = 114') == 1
+assert 'public static let version = "1.1.5"' in (mac / 'Sources/MacdirCore/UpdateChecker.swift').read_text()
+assert '.applicationVersion: "1.1.5"' in (mac / 'Sources/macdir/main.swift').read_text()
+assert 'diakitw 1.1.5 (115)' in (mac / 'Sources/macdir/UpdateMenu.swift').read_text()
 assert '1.1.4 · iOS · build 114' in (ios / 'Sources/DiakitwApp.swift').read_text()
 assert (ios / 'diakitw.xcodeproj/project.pbxproj').read_text().count('MARKETING_VERSION = 1.1.4;CURRENT_PROJECT_VERSION = 114;') == 2
-assert "VERSION = '1.1.4'" in (mac / 'package-diagnostics-dmg.py').read_text()
-assert "BUILD = '114'" in (mac / 'package-diagnostics-dmg.py').read_text()
-assert "'build': '114'" in (mac / 'Tests/verify_ci_artifacts.py').read_text()
+assert "VERSION = '1.1.5'" in (mac / 'package-diagnostics-dmg.py').read_text()
+assert "BUILD = '115'" in (mac / 'package-diagnostics-dmg.py').read_text()
+assert "'build': '115'" in (mac / 'Tests/verify_ci_artifacts.py').read_text()
 for path in ('ios/Scripts/ci-build.sh', '.github/workflows/ios-build-111.yml'):
     text = (r / path).read_text()
     assert '1.1.4' in text and '0.5.7' not in text, path

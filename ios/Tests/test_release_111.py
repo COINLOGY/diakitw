@@ -14,8 +14,8 @@ assert "@StateObject private var updates = UpdateChecker()" in view
 assert "updates.setForeground(phase == .active)" in view
 assert not re.search(r"(?:cycleCount|batteryCycleCount|циклов батареи)", view, re.I)
 checker = (root / "Sources/UpdateChecker.swift").read_text()
-for branch in (r"#if os\(macOS\)", r"#else"):
-    assert re.search(branch + r'\s+public static let version = "1.1.4"\s+public static let build = 114', checker)
+assert re.search(r'#if os\(macOS\)\s+public static let version = "1.1.5"\s+public static let build = 115', checker)
+assert re.search(r'#else\s+public static let version = "1.1.4"\s+public static let build = 114', checker)
 assert "performCheck(manual: false, forceAtLaunch: isStartup)" in checker
 assert 'return "ios-unsigned"' in checker
 assert 'case "ios-unsigned": expected = "diakitw-\\(text)-ios-UNSIGNED-device.app.zip"' in checker

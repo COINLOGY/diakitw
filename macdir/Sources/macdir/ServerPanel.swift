@@ -1731,6 +1731,7 @@ private struct ServerAddSheet: View {
     Picker("Профиль проб", selection: $model.draftRole) {
      Text("bot — CoinLogy").tag("bot")
      Text("agent — EMCx / Hermes").tag("agent")
+     Text("mac-ai — macOS / Ollama").tag("mac-ai")
     }
     if model.draftAuthentication == .key {
      TextField("SSH identityFile (необязательно, /полный/путь)", text: $model.draftIdentity)
@@ -1743,8 +1744,8 @@ private struct ServerAddSheet: View {
     TextField("Страна вручную, ISO (необязательно, например DE)", text: $model.draftCountry)
      .help("Две латинские буквы ISO 3166-1: страна с флагом показывается вместо ответа геосервиса.")
    }
-   Text("Linux + python3: CPU, RAM, SWAP, диск / и интерфейсы. bot: vpn-bot, coinlogy-admin, coinlogy-monitor. agent: docker и контейнер emcx-hermes. Другие роли и произвольные команды не поддерживаются.").font(.caption).foregroundStyle(.secondary)
-   Text("Нужен доверенный ключ хоста в known_hosts (для нестандартного порта — [хост]:порт). Проверка обязательна: новые ключи автоматически не принимаются. В режиме пароля SSH config, прокси, keyboard-interactive и 2FA не используются. Домен/IP выше — только подписи.").font(.caption).foregroundStyle(.secondary)
+   Text("Linux + python3: CPU, RAM, SWAP, диск / и интерфейсы. bot: vpn-bot, coinlogy-admin, coinlogy-monitor. agent: docker и контейнер emcx-hermes. mac-ai: macOS, CPU, RAM (оценка доступной памяти), диск, сеть, Ollama и локальный чат. Температура — Н/Д при отсутствии датчика. Произвольные команды не поддерживаются.").font(.caption).foregroundStyle(.secondary)
+   Text("Нужен доверенный ключ хоста в known_hosts (для нестандартного порта — [хост]:порт). Проверка обязательна: новые ключи автоматически не принимаются. В режиме пароля SSH config, прокси, keyboard-interactive и 2FA не используются. Домен/IP — подписи; для mac-ai указанный домен также проверяется через HTTPS /ai/.").font(.caption).foregroundStyle(.secondary)
    Text("После подтверждения: сохранение в ~/Library/Application Support/macdir/servers.json и начало опроса только для чтения. Ключи не копируются; службы на сервере не изменяются. При замене пароля/переходе на ключ удаляется только прежний пароль этой записи diakitw.").font(.caption)
    if let error = model.managementError { Text(error).foregroundStyle(.orange).font(.caption) }
    HStack {
@@ -1783,7 +1784,7 @@ private struct ServerHostPanel: View {
       .help("vCPU — логические процессоры ОС, не физические ядра. RAM — MemTotal; диск — полный размер файловой системы /. GiB = 2³⁰ байт.")
      Text(hardwareLabel).font(.caption2).foregroundStyle(.secondary).help(hardwareLabel + ". Кэш характеристик: 24 ч; при ошибке повтор через 30 мин. Живые показатели и их знаменатели RAM/диска обновляются каждые \(interval) с.")
     }
-    Text(config.role == "bot" ? "VPN / bot" : "EMCx / Hermes").font(.caption).foregroundStyle(.secondary)
+    Text(config.role == "mac-ai" ? "macOS / ИИ" : (config.role == "bot" ? "VPN / bot" : "EMCx / Hermes")).font(.caption).foregroundStyle(.secondary)
     Spacer()
     if busy { ProgressView().controlSize(.small) }
     Text(sample != nil ? "Доступен" : (state.error?.rawValue ?? "Нет свежих данных"))
@@ -1791,7 +1792,7 @@ private struct ServerHostPanel: View {
    }
    HStack(spacing: 10) {
     GaugeTile(symbol: "cpu", title: "CPU", value: MetricPresentation.percent(sample?.cpuPercent), detail: "Логические ядра: " + (hardware?.cpuCount.map { String(format: "%.0f", $0) } ?? "Н/Д"), fraction: GaugeScale.fraction(sample?.cpuPercent, maximum: 100), tickLabels: [])
-    GaugeTile(symbol: "memorychip", title: "RAM", value: measuredPercent(sample?.memoryUsed, sample?.memoryTotal), detail: measuredPair(sample?.memoryUsed, sample?.memoryTotal), fraction: GaugeScale.fraction(sample?.memoryUsed, maximum: sample?.memoryTotal), tickLabels: [], explanation: "MemTotal − MemAvailable; GiB = 2³⁰ байт")
+    GaugeTile(symbol: "memorychip", title: "RAM", value: measuredPercent(sample?.memoryUsed, sample?.memoryTotal), detail: measuredPair(sample?.memoryUsed, sample?.memoryTotal), fraction: GaugeScale.fraction(sample?.memoryUsed, maximum: sample?.memoryTotal), tickLabels: [], explanation: config.role == "mac-ai" ? "Оценка: общий объём минус free + inactive + speculative; GiB = 2³⁰ байт" : "MemTotal − MemAvailable; GiB = 2³⁰ байт")
     GaugeTile(symbol: "arrow.left.arrow.right", title: "SWAP", value: measuredPercent(sample?.swapUsed, sample?.swapTotal), detail: measuredPair(sample?.swapUsed, sample?.swapTotal), fraction: GaugeScale.fraction(sample?.swapUsed, maximum: sample?.swapTotal), tickLabels: [], explanation: MetricPresentation.swapExplanation)
     GaugeTile(symbol: "internaldrive", title: "ДИСК /", value: measuredPercent(sample?.diskUsed, sample?.diskTotal), detail: measuredPair(sample?.diskUsed, sample?.diskTotal) + "\nКорневая файловая система", fraction: GaugeScale.fraction(sample?.diskUsed, maximum: sample?.diskTotal), tickLabels: [])
    }
@@ -1811,6 +1812,14 @@ private struct ServerHostPanel: View {
     Spacer()
     Text("Последний успешный: " + serverTime(state.lastSuccess?.sampledAt))
    }.font(.caption).foregroundStyle(.secondary)
+   if config.role == "mac-ai" {
+    HStack {
+     Text("Температура: " + MetricPresentation.number(sample?.temperatureCelsius) + " °C")
+     Spacer()
+     Text("Моделей Ollama: " + MetricPresentation.number(sample?.modelCount))
+    }.font(.caption).foregroundStyle(.secondary)
+    Text("chat-http / chat-https: доступность HTTP(S), включая вход; не проверяет генерацию ответов.").font(.caption2).foregroundStyle(.secondary)
+   }
    if let sample, !sample.services.isEmpty {
     HStack { ForEach(Array(sample.services.enumerated()), id: \.offset) { _, service in
      Label(service.name + ": " + service.state, systemImage: ["active", "running"].contains(service.state) ? "checkmark.circle" : "questionmark.circle")
