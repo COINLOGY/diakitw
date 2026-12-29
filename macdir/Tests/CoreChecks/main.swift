@@ -128,13 +128,18 @@ statusSample.cpu = 20; statusSample.memoryUsed = 8 * 1_073_741_824; statusSample
 statusSample.swap = 1_073_741_824; statusSample.swapTotal = 1_073_741_824
 let segments = StatusPresentation.segments(statusSample, interface: "missing")
 print("STATUS FORMAT: " + segments.map(\.text).joined(separator: "  "))
-check(segments.map(\.text).joined(separator: "  ") == " 20.0%   50.0%    1.0G    0.0%    0.0K↓    0.0K↑", "network arrows follow K/M units")
-check(segments[0].band == .green && segments[1].band == .blue && segments[2].band == .red, "status shares exact gauge color bands")
+check(segments.map(\.text).joined(separator: "  ") == " 20.0%   50.0%   --%    1.0G    0.0%    0.0K↓    0.0K↑", "network arrows follow K/M units")
+check(segments[0].band == .green && segments[1].band == .blue && segments[2].band == .unknown && segments[3].band == .red, "status shares exact gauge color bands")
 var networkStatus = ResourceSnapshot()
 networkStatus.networks = [NetworkRate(name: "en0", received: 5.2 * 1024, sent: 12.36 * 1_048_576)]
+networkStatus.gpus = GPUReading.remote([["name": "Apple GPU", "Device Utilization %": 46]])
 let networkSegments = StatusPresentation.segments(networkStatus, interface: "en0")
-check(networkSegments[4].text == "  5.2K↓" && networkSegments[5].text == " 12.4M↑", "K/M units precede directional arrows")
-check(networkSegments[4].text.count == 7 && networkSegments[5].text.count == 7, "network menu widths remain fixed")
+check(networkSegments[2].text == " 46%", "GPU follows RAM")
+check(GPUReading(name: "AMD", stats: ["GPU Activity(%)": 98, "Device Utilization %": 65])?.percent == 98, "AMD activity takes precedence")
+check(GPUReading(name: "Intel", stats: ["Device Utilization %": 0])?.percent == 0, "zero is a measurement")
+check(GPUReading(name: "Unknown", stats: ["Device Utilization %": 101]) == nil, "invalid GPU data")
+check(networkSegments[5].text == "  5.2K↓" && networkSegments[6].text == " 12.4M↑", "K/M units precede directional arrows")
+check(networkSegments[5].text.count == 7 && networkSegments[6].text.count == 7, "network menu widths remain fixed")
 for (value, expected) in [(0.0, "  0.0%"), (7.3, "  7.3%"), (100, "100.0%")] {
  var sample = ResourceSnapshot(); sample.cpu = value
  let field = StatusPresentation.segments(sample, interface: "missing")[0].text
@@ -144,10 +149,10 @@ check(StatusPresentation.segments(statusSample, interface: "missing", ramMode: .
 var swapFixture = ResourceSnapshot()
 for (used, expected): (Int64, GaugeScale.Band) in [(0, .green), (200, .green), (201, .blue), (800, .blue), (801, .red), (1000, .red)] {
  swapFixture.swap = used; swapFixture.swapTotal = 1000
- check(StatusPresentation.segments(swapFixture, interface: "missing")[2].band == expected, "swap menu utilization boundary")
+ check(StatusPresentation.segments(swapFixture, interface: "missing")[3].band == expected, "swap menu utilization boundary")
 }
 swapFixture.swap = 0; swapFixture.swapTotal = 0
-check(StatusPresentation.segments(swapFixture, interface: "missing")[2].band == .unknown, "zero allocated swap menu neutral")
+check(StatusPresentation.segments(swapFixture, interface: "missing")[3].band == .unknown, "zero allocated swap menu neutral")
 check(MetricPresentation.utilization(0, total: 0) == "Н/Д" && GaugeScale.fraction(0, maximum: 0) == nil, "zero swap has no percent or needle")
 var diskStatus = ResourceSnapshot()
 diskStatus.diskTotal = 1000; diskStatus.diskFree = 125
@@ -158,10 +163,10 @@ check(StatusPresentation.diskMode(defaults: preferences) == .occupied, "disk def
 StatusPresentation.saveDiskMode(.free, defaults: preferences)
 check(StatusPresentation.diskMode(defaults: UserDefaults(suiteName: preferenceSuite)!) == .free, "disk mode persists")
 var freeStatus = ResourceSnapshot(); freeStatus.diskTotal = 100 * 1_073_741_824; freeStatus.diskFree = 12 * 1_073_741_824
-let freeSegment = StatusPresentation.segments(freeStatus, interface: "en0", diskMode: .free)[3]
+let freeSegment = StatusPresentation.segments(freeStatus, interface: "en0", diskMode: .free)[4]
 check(freeSegment.text == " 12.0G" && freeSegment.band == .red, "free GiB fourth with occupancy color")
-check(StatusPresentation.segments(ResourceSnapshot(), interface: "en0", diskMode: .free)[3].text == "  0.0G", "missing free fixed placeholder")
-let diskSegment = StatusPresentation.segments(diskStatus, interface: "en0")[3]
+check(StatusPresentation.segments(ResourceSnapshot(), interface: "en0", diskMode: .free)[4].text == "  0.0G", "missing free fixed placeholder")
+let diskSegment = StatusPresentation.segments(diskStatus, interface: "en0")[4]
 check(diskSegment.text == " 87.5%" && diskSegment.band == .red, "disk menu occupancy format and color")
 check(StatusPresentation.segments(ResourceSnapshot(), interface: "en0").allSatisfy { $0.band == .unknown }, "unknown status is neutral")
 check(StatusPresentation.rate(1024) == "  1.0K" && StatusPresentation.rate(5.2 * 1024) == "  5.2K", "fixed binary network rates rounded")

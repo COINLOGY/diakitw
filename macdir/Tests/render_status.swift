@@ -4,31 +4,31 @@ import AppKit
  static func main() throws {
   _ = NSApplication.shared
   let output = URL(fileURLWithPath: CommandLine.arguments[1])
-  let example = [" 28.1%", " 79.3%", "  8.3G", " 65.2%", " 88.8K↓", "  7.6K↑"]
+  let example = [" 28.1%", " 79.3%", " 46%", "  8.3G", " 65.2%", " 88.8K↓", "  7.6K↑"]
   var alternate = example
-  alternate[3] = " 81.3G"
-  alternate[4] = "999.9M↓"
-  alternate[5] = "  0.0M↑"
+  alternate[4] = " 81.3G"
+  alternate[5] = "999.9M↓"
+  alternate[6] = "  0.0M↑"
   let variants = [example] + StatusTypography.templates + [alternate,
-   ["  0.0%", "100.0%", "  0.0G", "  7.3G", "  0.0K↓", "100.0M↑"]]
-  let width = StatusTypography.width(indices: Array(0..<6), includingFlag: true)
+   ["  0.0%", "100.0%", "  0%", "  0.0G", "  7.3G", "  0.0K↓", "100.0M↑"]]
+  let width = StatusTypography.width(indices: Array(0..<7), includingFlag: true)
   precondition(StatusTypography.numericFont.pointSize == 13)
   precondition(StatusTypography.numericFont.fontName.contains("Semibold"))
-  precondition(width < 420, "Flag and metrics must remain compact in the system menu")
+  precondition(width < 450, "Flag and metrics must remain compact in the system menu")
   let measured = variants.map { StatusTypography.title($0, flag: "🇩🇪").size() }
   FileHandle.standardError.write(Data("METRICS width=\(width) sizes=\(measured) font=\(StatusTypography.numericFont.fontName)\n".utf8))
   for size in measured {
    precondition(size.height <= 22 && size.width + 16 <= width)
    precondition(abs(size.width - measured[0].width) < 0.01, "Magnitude, overflow, unit or disk mode shifted fields")
   }
-  for mask in 0..<64 {
-   let indices = (0..<6).filter { mask & (1 << $0) != 0 }
+  for mask in 0..<128 {
+   let indices = (0..<7).filter { mask & (1 << $0) != 0 }
    let reserved = StatusTypography.width(indices: indices, includingFlag: true)
    precondition(reserved >= 28, "Flag remains visible even with all metrics hidden")
    let widths = variants.map { fields in StatusTypography.title(indices.map { fields[$0] }, flag: "🇩🇪").size().width }
    precondition(widths.allSatisfy { abs($0 - widths[0]) < 0.01 && $0 + 16 <= reserved })
   }
-  let colors: [NSColor] = [.systemBlue, .systemBlue, .systemBlue, .systemBlue,
+  let colors: [NSColor] = [.systemBlue, .systemBlue, .systemPurple, .systemBlue, .systemBlue,
     NSColor(srgbRed: 0.65, green: 0.90, blue: 0.25, alpha: 1),
     NSColor(srgbRed: 0.30, green: 0.75, blue: 1, alpha: 1)]
   for dark in [false, true] {

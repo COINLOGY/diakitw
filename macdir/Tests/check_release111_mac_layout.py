@@ -7,7 +7,7 @@ MAIN = (ROOT / 'Sources/macdir/main.swift').read_text()
 
 
 class DashboardLayoutTests(unittest.TestCase):
-    def test_four_square_resources_long_network_and_folder_order(self):
+    def test_five_square_resources_long_network_and_folder_order(self):
         dashboard = MAIN.split('private func dashboard(viewport: CGSize)', 1)[1].split('\nfinal class AppDelegate:', 1)[0]
         resources = MAIN.split('private func compactResources(', 1)[1].split('private var compactNetwork:', 1)[0]
         for first, second in zip(('ПРОЦЕССОР', 'ПАМЯТЬ', 'SWAP'), ('ПАМЯТЬ', 'SWAP', 'diskGauge')):
@@ -15,7 +15,7 @@ class DashboardLayoutTests(unittest.TestCase):
             b = 'title: "' + second + '"' if second != 'diskGauge' else second
             self.assertLess(resources.index(a), resources.index(b))
         self.assertNotIn('title: "БАТАРЕЯ', resources)
-        self.assertIn('count: 4', resources)
+        self.assertIn('count: 5', resources)
         self.assertIn('square: true', resources)
         self.assertLess(dashboard.index('compactResources(viewportWidth:'), dashboard.index('compactNetwork'))
         self.assertLess(dashboard.index('compactNetwork'), dashboard.index('if let current = model.current'))
@@ -42,12 +42,12 @@ class DashboardLayoutTests(unittest.TestCase):
 
     def test_diagnostics_fixture_is_written_in_the_111_evidence_directory(self):
         harness = (ROOT / 'Tests/render_diagnostics.swift').read_text()
-        self.assertIn(r'evidence/diakitw-1.1.4/\(suffix)', harness)
+        self.assertIn(r'evidence/diakitw-1.1.8/\(suffix)', harness)
         self.assertNotIn('evidence/diakitw-1.0.6/', harness)
 
     def test_geo_transport_fixture_links_in_the_111_evidence_directory(self):
         script = (ROOT / 'Tests/check_geo_transport.py').read_text()
-        self.assertIn("evidence/diakitw-1.1.4/transport-checks", script)
+        self.assertIn("evidence/diakitw-1.1.8/transport-checks", script)
         self.assertNotIn("evidence/diakitw-1.0.6/transport-checks", script)
 
     def test_active_gauge_guard_tracks_compact_111_without_a_battery_tile(self):

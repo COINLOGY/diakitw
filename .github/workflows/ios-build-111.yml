@@ -1,7 +1,7 @@
-name: iOS 1.1.4 unsigned compile/tests (no upload)
+name: iOS 1.1.8 unsigned compile/tests (no upload)
 on:
   push:
-    branches: [feat/release-111-candidate]
+    branches: [feat/release-118, feat/release-111-candidate]
   workflow_dispatch:
 permissions:
   contents: read

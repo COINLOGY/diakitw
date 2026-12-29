@@ -55,9 +55,9 @@ class MenuSpaces(unittest.TestCase):
         self.assertIn('серые нули: нет замера · +: переполнение',update)
         self.assertNotIn('StatusTypography.width',update)
         self.assertNotIn('item?.length',update)
-        variants=[['  7.3%','  0.0%','  1.0G','100.0%','  0.0K↓','999.9M↑'],
-                  ['100.0%','+++.+G','+++.+G','  0.0G','+++.+M↓','  1.0K↑']]
-        for visible in itertools.product([False,True],repeat=6):
+        variants=[['  7.3%','  0.0%',' 46%','  1.0G','100.0%','  0.0K↓','999.9M↑'],
+                  ['100.0%','+++.+G','100%','+++.+G','  0.0G','+++.+M↓','  1.0K↑']]
+        for visible in itertools.product([False,True],repeat=7):
             widths=[len(' '.join(v[i] for i,show in enumerate(visible) if show)) for v in variants]
             self.assertEqual(widths[0],widths[1])
 

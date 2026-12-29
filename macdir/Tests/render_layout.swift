@@ -95,11 +95,11 @@ MainActor.assumeIsolated {
     // Production dashboard has .padding(14); available width comes from the actual clip.
     let available = clipInHost.insetBy(dx: 14, dy: 0)
     if !fillsHorizontally(content, available) || !fillsHorizontally(row, available) { failures.append(size+": dashboard/grid must fill actual available content") }
-    let resources = ["resource-cpu", "resource-memory", "resource-swap", "disk-gauge"].compactMap { layoutFrames[$0] }
-    if resources.count != 4 { failures.append(size+": missing one of four resource cards") }
+    let resources = ["resource-cpu", "resource-memory", "resource-gpu", "resource-swap", "disk-gauge"].compactMap { layoutFrames[$0] }
+    if resources.count != 5 { failures.append(size+": missing one of five resource cards") }
     else {
      let occupied = resources.reduce(CGRect.null) { $0.union($1) }
-     if abs(occupied.minX - row.minX) > 2 || abs(occupied.maxX - row.maxX) > 2 { failures.append(size+": four resource cards do not fill row") }
+     if abs(occupied.minX - row.minX) > 2 || abs(occupied.maxX - row.maxX) > 2 { failures.append(size+": five resource cards do not fill row") }
      for (index, rect) in resources.enumerated() {
       if rect.width < 140 || abs(rect.minY - resources[0].minY) > 2 || abs(rect.height - resources[0].height) > 2 || rect.height < 120 || rect.height > 200 { failures.append(size+": resource card not uniform or aligned \(index)") }
       if index > 0 && abs(rect.minX - resources[index-1].maxX - 8) > 2 { failures.append(size+": resource card spacing changed \(index)") }
@@ -116,12 +116,12 @@ MainActor.assumeIsolated {
   if host.bounds.width != CGFloat(width) || host.bounds.height != CGFloat(height) { failures.append(size+": host exceeds requested size") }
   // Native geometry across intermediate and small viewport sizes, both appearances, all three scrollbar styles.
   if let cpu = layoutFrames["resource-cpu"], let memory = layoutFrames["resource-memory"],
-     let swap = layoutFrames["resource-swap"], let disk = layoutFrames["disk-gauge"],
+     let gpu = layoutFrames["resource-gpu"], let swap = layoutFrames["resource-swap"], let disk = layoutFrames["disk-gauge"],
      let row = layoutFrames["gaugeRow"], let rx = layoutFrames["network-rx"],
      let tx = layoutFrames["network-tx"], let chart = layoutFrames["chart"],
      let table = layoutFrames["table"], let map = layoutFrames["map"],
      let picker = layoutFrames["viewPicker"] {
-   if !(cpu.minX < memory.minX && memory.minX < swap.minX && swap.minX < disk.minX) ||
+   if !(cpu.minX < memory.minX && memory.minX < gpu.minX && gpu.minX < swap.minX && swap.minX < disk.minX) ||
       abs(cpu.minY - disk.minY) > 2 || cpu.minY < row.minY - 2 || disk.maxY > row.maxY + 2 ||
       row.maxY > min(rx.minY, tx.minY, chart.minY) + 2 ||
       max(rx.maxY, tx.maxY, chart.maxY) > min(table.minY, map.minY) + 2 ||

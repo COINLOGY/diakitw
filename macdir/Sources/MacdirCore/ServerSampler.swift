@@ -37,7 +37,7 @@ public struct ServerConfig: Codable, Identifiable {
   for c in list { _ = try c.sshArguments() }; return list
  }
  public func sshArguments(specs: Bool = false, controlPath: String? = nil) throws -> [String] {
-  guard target.range(of: "\\A[A-Za-z0-9_][A-Za-z0-9_.-]*@[A-Za-z0-9][A-Za-z0-9.-]*\\z", options: .regularExpression) != nil, ["bot", "agent"].contains(role), !id.isEmpty, id.count <= 64, !name.isEmpty, name.count <= 80, !name.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) else { throw ServerError.config }
+  guard target.range(of: "\\A[A-Za-z0-9_][A-Za-z0-9_.-]*@[A-Za-z0-9][A-Za-z0-9.-]*\\z", options: .regularExpression) != nil, ["bot", "agent", "mac-ai"].contains(role), !id.isEmpty, id.count <= 64, !name.isEmpty, name.count <= 80, !name.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) else { throw ServerError.config }
   guard (1...65535).contains(port) else { throw ServerError.config }
   if let passwordReference, UUID(uuidString: passwordReference) == nil { throw ServerError.config }
   // Frequent polling must reuse one SSH session: a fresh handshake every 5–30 s
@@ -59,7 +59,14 @@ public struct ServerConfig: Codable, Identifiable {
    guard identityFile.hasPrefix("/"), !identityFile.contains("\n"), !identityFile.contains("\0") else { throw ServerError.config }
    args += ["-i", identityFile, "-oIdentitiesOnly=yes"]
   }
-  return args + [target, "python3 - " + role + (specs ? " specs" : "")]
+  var remote = "python3 - " + role + (specs ? " specs" : "")
+  // Only for the opt-in mac-ai profile; no shell metacharacters, paths or URL credentials.
+  if role == "mac-ai", !specs, let domain, !domain.isEmpty {
+   guard domain.utf8.count <= 253,
+         domain.range(of: #"\A[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+\z"#, options: .regularExpression) != nil else { throw ServerError.config }
+   remote += " " + domain
+  }
+  return args + [target, remote]
  }
 }
 public enum ServerSampler {

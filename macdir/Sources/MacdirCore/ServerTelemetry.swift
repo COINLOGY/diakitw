@@ -26,7 +26,9 @@ public struct ServerLoadPoint {
  public let percent: Double?
  /// Занятая память в процентах от общего объёма того же замера: вторая линия графика.
  public let memory: Double?
- public init(sampledAt: Double, percent: Double?, memory: Double? = nil) {
+ public let gpu: Double?
+ public init(sampledAt: Double, percent: Double?, memory: Double? = nil, gpu: Double? = nil) {
+  self.gpu = gpu
   self.sampledAt = sampledAt; self.percent = percent; self.memory = memory
  }
  public func follows(_ previous: Self) -> Bool {
@@ -42,6 +44,10 @@ public struct ServerTelemetry: Codable {
  public let swapTotal: Double?; public let swapFree: Double?
  public let diskTotal: Double?; public let diskFree: Double?
  public let uptimeSeconds: Double?
+ public var gpus: [GPUReading]? = nil
+ public var gpuPercent: Double? { gpus?.map(\.percent).max() }
+ public var temperatureCelsius: Double? = nil
+ public var modelCount: Double? = nil
  public let network: [ServerNetwork]; public let services: [ServerService]
  public static func used(_ total: Double?, _ free: Double?) -> Double? { guard let total, let free, total.isFinite, free.isFinite, total >= 0, free >= 0, free <= total else { return nil }; return total - free }
  /// Logical processors reported by the guest OS, not physical cores.
@@ -82,7 +88,7 @@ public struct ServerTelemetry: Codable {
    let state = s["state"] as? String ?? "unknown"
    return ServerService(name: name, state: ["active", "running", "inactive", "failed", "activating", "deactivating", "not-found", "unknown"].contains(state) ? state : "unknown")
   }
-  return Self(sampledAt: number(d["sampled_at"]), cpuPercent: cpu.flatMap { $0 <= 100 ? $0 : nil }, cpuCount: cores.flatMap { $0 > 0 && $0.rounded() == $0 ? $0 : nil }, memoryTotal: number(d["memory_total"]), memoryAvailable: number(d["memory_available"]), swapTotal: number(d["swap_total"]), swapFree: number(d["swap_free"]), diskTotal: number(d["disk_total"]), diskFree: number(d["disk_free"]), uptimeSeconds: number(d["uptime_seconds"]), network: net, services: services)
+  return Self(sampledAt: number(d["sampled_at"]), cpuPercent: cpu.flatMap { $0 <= 100 ? $0 : nil }, cpuCount: cores.flatMap { $0 > 0 && $0.rounded() == $0 ? $0 : nil }, memoryTotal: number(d["memory_total"]), memoryAvailable: number(d["memory_available"]), swapTotal: number(d["swap_total"]), swapFree: number(d["swap_free"]), diskTotal: number(d["disk_total"]), diskFree: number(d["disk_free"]), uptimeSeconds: number(d["uptime_seconds"]), gpus: GPUReading.remote(d["gpus"]), temperatureCelsius: number(d["temperature_celsius"]).flatMap { $0 <= 150 ? $0 : nil }, modelCount: number(d["model_count"]).flatMap { $0.rounded() == $0 && $0 <= 100000 ? $0 : nil }, network: net, services: services)
  }
  private static func number(_ value: Any?) -> Double? { guard let n = value as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID() else { return nil }; let d = n.doubleValue; return d.isFinite && d >= 0 ? d : nil }
  public var preferredInterface: String? { network.first { $0.name.hasPrefix("eth") || $0.name.hasPrefix("en") }?.name ?? network.first { $0.name != "lo" }?.name }
@@ -137,7 +143,7 @@ public struct ServerState {
     diskHistory.append(nil); uptimeHistory.append(nil)
    }
    if let sampledAt = sample.sampledAt {
-    loadHistory.append(ServerLoadPoint(sampledAt: sampledAt, percent: sample.cpuPercent, memory: sample.memoryPercent))
+    loadHistory.append(ServerLoadPoint(sampledAt: sampledAt, percent: sample.cpuPercent, memory: sample.memoryPercent, gpu: sample.gpuPercent))
    } else { loadHistory.append(nil) }
    if let name = sample.preferredInterface, let sampledAt = sample.sampledAt,
       let net = sample.network.first(where: { $0.name == name }) {
@@ -269,7 +275,8 @@ public struct ServerState {
   public let v: Double?
   /// Занятая память, %: появилась позже, файлы прежних версий читаются без неё.
   public let m: Double?
-  public init(t: Double, v: Double?, m: Double? = nil) { self.t = t; self.v = v; self.m = m }
+  public let gpu: Double?
+  public init(t: Double, v: Double?, m: Double? = nil, gpu: Double? = nil) { self.gpu = gpu; self.t = t; self.v = v; self.m = m }
  }
  public struct SavedTraffic: Codable { public let t: Double; public let rx: Double?; public let tx: Double? }
  public struct SavedDisk: Codable { public let t: Double; public let u: Double?; public let total: Double? }
@@ -290,7 +297,7 @@ public struct ServerState {
   let floor = now - ServerState.historyWindow
   let load = loadHistory.compactMap { point -> SavedLoad? in
    guard let point, point.sampledAt.isFinite, point.sampledAt >= floor, point.sampledAt <= now + 60 else { return nil }
-   return SavedLoad(t: point.sampledAt, v: point.percent, m: point.memory)
+   return SavedLoad(t: point.sampledAt, v: point.percent, m: point.memory, gpu: point.gpu)
   }
   var traffic: [String: [SavedTraffic]] = [:]
   for (name, points) in trafficByInterface {
@@ -316,7 +323,8 @@ public struct ServerState {
    .map { point in
     ServerLoadPoint(sampledAt: point.t,
                     percent: point.v.flatMap { $0.isFinite && (0...100).contains($0) ? $0 : nil },
-                    memory: point.m.flatMap { $0.isFinite && (0...100).contains($0) ? $0 : nil })
+                    memory: point.m.flatMap { $0.isFinite && (0...100).contains($0) ? $0 : nil },
+                    gpu: point.gpu.flatMap { (0...100).contains($0) ? $0 : nil })
    }
   if !restoredLoad.isEmpty { loadHistory = Array(restoredLoad) }
   var restoredTraffic: [String: [ServerTrafficPoint?]] = [:]

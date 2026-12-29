@@ -10,11 +10,11 @@ public enum UpdateContract {
     public static let endpoint = URL(string: "https://coinlogy.github.io/diakitw/updates/v1.json")!
     public static let cap = 32 * 1024
     #if os(macOS)
-    public static let version = "1.1.4"
-    public static let build = 114
+    public static let version = "1.1.8"
+    public static let build = 118
     #else
-    public static let version = "1.1.4"
-    public static let build = 114
+    public static let version = "1.1.8"
+    public static let build = 118
     #endif
     public enum Failure: Error { case invalid, http, oversized }
     public struct Version: Comparable, Equatable {
@@ -150,6 +150,7 @@ public enum UpdateTransport {
     @Published public private(set) var offer: UpdateContract.Offer?
     @Published public private(set) var status = "Обновления ещё не проверялись"
     @Published public private(set) var checking = false
+    @Published public private(set) var latestStable: String?
     @Published public private(set) var channel: String
     private let defaults: UserDefaults
     private let now: () -> Date
@@ -213,14 +214,15 @@ public enum UpdateTransport {
                 try Task.checkCancellation()
                 // Bounded 32 KiB parsing; transport is asynchronous, never a blocking URL read.
                 let found = try UpdateContract.select(data, channel: chosen, platform: platform, current: current, currentBuild: build)
+                let stable = try UpdateContract.select(data, channel: "stable", platform: platform, current: "0.0.0", currentBuild: 0)
                 guard let self, self.generation == id, !Task.isCancelled else { return }
-                self.offer = found; self.checking = false; self.task = nil
+                self.latestStable = stable.map { "\($0.version) (\($0.build))" }; self.offer = found; self.checking = false; self.task = nil
                 self.status = found.map { "Доступна diakitw \($0.version) (\($0.build))" } ?? "Нет более новой совместимой версии в канале \(chosen)"
                 self.defaults.set(self.now(), forKey: "diakitw.update.success." + chosen)
                 self.defaults.removeObject(forKey: "diakitw.update.failure")
             } catch {
                 guard let self, self.generation == id, !Task.isCancelled else { return }
-                self.checking = false; self.task = nil
+                self.latestStable = nil; self.checking = false; self.task = nil
                 self.status = "Не удалось проверить обновления: сеть или некорректный манифест. Это не означает, что версия актуальна."
                 self.defaults.set(self.now(), forKey: "diakitw.update.failure")
             }

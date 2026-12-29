@@ -42,6 +42,7 @@ final class Cancellation: @unchecked Sendable {
  @Published var crumbs: [FileNode] = []
  @Published var scanning = false
  @Published var selected: String?
+ private(set) var gpuHistory: [Double?] = []
  @Published var snapshot = ResourceSnapshot()
  @Published var largest: [FileNode] = []
  @Published var elapsed = ""
@@ -105,6 +106,8 @@ final class Cancellation: @unchecked Sendable {
     let sample = await withCheckedContinuation { continuation in
      self.queue.async { continuation.resume(returning: sampler.sample(volume: URL(fileURLWithPath: "/"))) }
     }
+    self.gpuHistory.append(sample.gpu?.percent)
+    if self.gpuHistory.count > 120 { self.gpuHistory.removeFirst() }
     self.snapshot = sample
     if let time = sample.networkSampleTime {
      let network = sample.networks.first { $0.name == self.selectedInterface }
@@ -344,9 +347,10 @@ struct ContentView: View {
   private func compactResources(viewportWidth: CGFloat) -> some View {
    VStack(alignment: .leading, spacing: 7) {
     Text("Ресурсы").font(.headline)
-    LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 140), spacing: 8), count: 4), spacing: 8) {
+    LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 140), spacing: 8), count: 5), spacing: 8) {
      GaugeTile(symbol: "cpu", title: "ПРОЦЕССОР", value: MetricPresentation.percent(model.snapshot.cpu), detail: "\(ProcessInfo.processInfo.processorCount) логических ядер", fraction: GaugeScale.fraction(model.snapshot.cpu, maximum: 100), square: true)
      GaugeTile(symbol: "memorychip", title: "ПАМЯТЬ", value: MetricPresentation.utilization(model.snapshot.memoryUsed, total: model.snapshot.memoryTotal), detail: MetricPresentation.usedTotal(model.snapshot.memoryUsed, total: model.snapshot.memoryTotal), fraction: GaugeScale.fraction(model.snapshot.memoryUsed.map(Double.init), maximum: Double(model.snapshot.memoryTotal)), explanation: "Активная + wired + сжатая память; GiB = 2³⁰ байт", square: true)
+     GPUCard(cards: model.snapshot.gpus, square: true, history: model.gpuHistory)
      GaugeTile(symbol: "arrow.left.arrow.right", title: "SWAP", value: MetricPresentation.utilization(model.snapshot.swap, total: model.snapshot.swapTotal), detail: MetricPresentation.usedTotal(model.snapshot.swap, total: model.snapshot.swapTotal), fraction: GaugeScale.fraction(model.snapshot.swap.map(Double.init), maximum: model.snapshot.swapTotal.map(Double.init)), explanation: MetricPresentation.swapExplanation, square: true)
      diskGauge
     }
@@ -444,7 +448,7 @@ struct ContentView: View {
 final class AppDelegate: NSObject, NSApplicationDelegate {
  var status: ResourceStatusController?
  @objc func showAbout(_ sender: Any?) {
-  MainActor.assumeIsolated { NSApplication.shared.orderFrontStandardAboutPanel(options: [.applicationVersion: "1.1.4"]) }
+  MainActor.assumeIsolated { NSApplication.shared.orderFrontStandardAboutPanel(options: [.applicationVersion: "1.1.8"]) }
  }
  func applicationWillTerminate(_ notification: Notification) { MainActor.assumeIsolated { InternetTestWindow.shared.stop(); DiagnosticsWindow.shared.stop(); UpdateMenu.shared.stop(); status?.stop() } }
  func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }

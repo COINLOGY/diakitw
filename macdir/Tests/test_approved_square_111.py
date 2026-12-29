@@ -17,12 +17,12 @@ ROW_HEIGHT = '158'
 
 
 class ApprovedSquareLayout(unittest.TestCase):
-    def test_disk_joins_three_resource_gauges_without_a_second_capacity_panel(self):
+    def test_disk_joins_four_resource_gauges_without_a_second_capacity_panel(self):
         resources = MAIN.split('private func compactResources(', 1)[1].split('private var compactNetwork:', 1)[0]
         positions = [resources.index(token) for token in ('title: "ПРОЦЕССОР"', 'title: "ПАМЯТЬ"', 'title: "SWAP"', 'diskGauge')]
         self.assertEqual(positions, sorted(positions))
-        self.assertIn('count: 4', resources)
-        self.assertEqual(resources.count('square: true'), 3)
+        self.assertIn('count: 5', resources)
+        self.assertEqual(resources.count('square: true'), 4)
         dashboard = MAIN.split('private func dashboard(viewport: CGSize)', 1)[1].split('final class AppDelegate:', 1)[0]
         self.assertNotIn('compactDisk', dashboard)
         self.assertNotIn('DiskCapacityOverview(', dashboard)
@@ -47,7 +47,7 @@ class ApprovedSquareLayout(unittest.TestCase):
         # Квадрат по aspectRatio убран: карточка заполняет выданную высоту.
         self.assertNotIn('.aspectRatio(1, contentMode: .fit)', GAUGE)
         # Без GeometryReader внутри карточки: он схлопывается до 10×10.
-        square = GAUGE.split('if square {', 1)[1].split('} else {\n    HStack(spacing: 4)', 1)[0]
+        square = GAUGE.split('private var squareTile:', 1)[1].split('private var wideTile:', 1)[0]
         self.assertNotIn('GeometryReader', square)
         self.assertIn('dial.frame(maxWidth: 220).frame(height: 88)', square)
         self.assertIn('.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)', square)

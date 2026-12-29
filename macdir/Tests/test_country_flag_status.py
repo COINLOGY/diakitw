@@ -36,6 +36,6 @@ class CountryInStatus(unittest.TestCase):
   self.assertIn('Tests/test_country_flag_status.py',build)
   self.assertIn('Tests/status_country_flag_checks.swift',build)
   render=(R/'Tests/render_status.swift').read_text()
-  self.assertIn('StatusTypography.width(indices: Array(0..<6), includingFlag: true)',render)
+  self.assertIn('StatusTypography.width(indices: Array(0..<7), includingFlag: true)',render)
   self.assertIn('flag: "🇩🇪"',render)
 if __name__=='__main__':unittest.main()

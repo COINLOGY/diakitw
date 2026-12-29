@@ -42,6 +42,8 @@ public enum BatteryCycles {
 }
 
 public struct ResourceSnapshot: Sendable {
+ public var gpus: [GPUReading] = []
+ public var gpu: GPUReading? { gpus.max { $0.percent < $1.percent } }
  public var cpu: Double?
  public var memoryUsed: Int64?
  public var memoryTotal: Int64 = Int64(ProcessInfo.processInfo.physicalMemory)
@@ -75,6 +77,7 @@ public struct ResourceSnapshot: Sendable {
 /// Use from one serial executor; deltas belong to this sampler.
 public final class ResourceSampler: @unchecked Sendable {
  private let lock = NSLock()
+ private let gpuReader = GPUReader()
  private var priorCPU: [UInt64]?
  private var priorNetwork: [String: (UInt64, UInt64)] = [:]
  private var priorTime: Double?
@@ -82,6 +85,7 @@ public final class ResourceSampler: @unchecked Sendable {
  public func sample(volume: URL?) -> ResourceSnapshot {
   lock.lock(); defer { lock.unlock() }
   var s = ResourceSnapshot()
+  s.gpus = gpuReader.poll()
   var cpu = host_cpu_load_info()
   var count = mach_msg_type_number_t(MemoryLayout<host_cpu_load_info>.size / MemoryLayout<integer_t>.size)
   let host = mach_host_self()

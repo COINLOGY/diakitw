@@ -4,7 +4,7 @@ import Foundation
 public enum StatusPresentation {
  public enum DiskMode: String { case occupied, free }
  public enum RAMMode: String { case percent, used }
- public enum Metric: String, CaseIterable { case cpu, ram, swap, disk, rx, tx }
+ public enum Metric: String, CaseIterable { case cpu, ram, gpu, swap, disk, rx, tx }
  public static func diskMode(defaults: UserDefaults = .standard) -> DiskMode {
   DiskMode(rawValue: defaults.string(forKey: "statusDiskMode") ?? "") ?? .occupied
  }
@@ -49,6 +49,7 @@ public enum StatusPresentation {
   return [
    Segment(text: field(cpu.map { $0 * 100 }) + "%", band: GaugeScale.band(cpu)),
    Segment(text: ramMode == .percent ? field(ram.map { $0 * 100 }) + "%" : memory(s.memoryUsed), band: GaugeScale.band(ram)),
+   Segment(text: s.gpu.map { field($0.percent, width: 3, decimals: 0) + "%" } ?? " --%", band: GaugeScale.band(GaugeScale.fraction(s.gpu?.percent, maximum: 100))),
    Segment(text: memory(s.swap), band: GaugeScale.band(GaugeScale.fraction(s.swap.map(Double.init), maximum: s.swapTotal.map(Double.init)))),
    Segment(text: diskMode == .free ? memory(s.diskFree) : field(disk.map { $0 * 100 }) + "%", band: GaugeScale.band(disk)),
    Segment(text: rate(n?.received) + "↓", band: validRate(n?.received) ? .green : .unknown),

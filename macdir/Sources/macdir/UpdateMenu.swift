@@ -61,7 +61,7 @@ import MacdirCore
     @objc func show() {
         prompt?.close(); prompt = nil
         if window == nil {
-            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 490, height: 330), styleMask: [.titled, .closable], backing: .buffered, defer: false)
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 490, height: 360), styleMask: [.titled, .closable], backing: .buffered, defer: false)
             w.title = "diakitw · Обновления"; w.isReleasedWhenClosed = false
             w.contentView = NSHostingView(rootView: UpdatePane(checker: checker)); w.center(); window = w
         }
@@ -91,10 +91,11 @@ private struct UpdatePane: View {
     @ObservedObject var checker: UpdateChecker
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("diakitw 1.1.4 (114)").font(.headline)
+            Text("diakitw 1.1.8 (118)").font(.headline)
             Picker("Канал", selection: Binding(get: { checker.channel }, set: { checker.choose($0) })) {
                 Text("Preview").tag("preview"); Text("Stable").tag("stable")
             }.pickerStyle(.segmented)
+            Text("Последняя Stable для этого Mac: " + (checker.latestStable ?? "не проверена")).font(.caption)
             Text(checker.status).font(.callout).fixedSize(horizontal: false, vertical: true)
             if let offer = checker.offer {
                 ScrollView { Text(verbatim: offer.notes).frame(maxWidth: .infinity, alignment: .leading) }.frame(maxHeight: 70)

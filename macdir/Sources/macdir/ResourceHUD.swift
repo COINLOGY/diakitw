@@ -14,7 +14,7 @@ import MacdirCore
  private var ramToggle: NSMenuItem?
  private var visibilityToggles: [NSMenuItem] = []
  private var visibleIndices: [Int] { StatusPresentation.Metric.allCases.indices.filter { StatusPresentation.visible(StatusPresentation.Metric.allCases[$0]) } }
- private let details = (0..<8).map { _ in NSMenuItem(title: "", action: nil, keyEquivalent: "") }
+ private let details = (0..<9).map { _ in NSMenuItem(title: "", action: nil, keyEquivalent: "") }
  init(model: Model, mainWindow: NSWindow) {
   self.model = model; self.mainWindow = mainWindow
   super.init()
@@ -33,7 +33,7 @@ import MacdirCore
   let ram = menu.addItem(withTitle: "RAM: использовано GiB вместо %", action: #selector(toggleRAMMode), keyEquivalent: "")
   ram.target = self; ramToggle = ram
   menu.addItem(.separator())
-  for (index, name) in ["CPU · процессор", "RAM · память", "SW · подкачка", "Диск", "↓ RX · приём", "↑ TX · передача"].enumerated() {
+  for (index, name) in ["CPU · процессор", "RAM · память", "GPU · видеокарта", "SW · подкачка", "Диск", "↓ RX · приём", "↑ TX · передача"].enumerated() {
    let entry = menu.addItem(withTitle: "Показывать: " + name, action: #selector(toggleVisibility(_:)), keyEquivalent: "")
    entry.tag = index; entry.target = self; visibilityToggles.append(entry)
   }
@@ -87,8 +87,9 @@ import MacdirCore
    case .red: color = .systemRed
    case .unknown: color = .secondaryLabelColor
    }
-   if segment.band != .unknown && index == 4 { color = NSColor(srgbRed: 0.65, green: 0.90, blue: 0.25, alpha: 1) }
-   if segment.band != .unknown && index == 5 { color = NSColor(srgbRed: 0.30, green: 0.75, blue: 1.0, alpha: 1) }
+   if segment.band != .unknown && StatusPresentation.Metric.allCases[index] == .rx { color = NSColor(srgbRed: 0.65, green: 0.90, blue: 0.25, alpha: 1) }
+   if segment.band != .unknown && StatusPresentation.Metric.allCases[index] == .tx { color = NSColor(srgbRed: 0.30, green: 0.75, blue: 1.0, alpha: 1) }
+   if segment.band != .unknown && StatusPresentation.Metric.allCases[index] == .gpu { color = .systemPurple }
    colors.append(color)
   }
   // Fixed geometry and font: live values never resize neighboring menu items.
@@ -102,6 +103,7 @@ import MacdirCore
   let lines = [
    "CPU: " + MetricPresentation.percent(s.cpu) + " · \(ProcessInfo.processInfo.processorCount) логических ядер",
    "RAM: " + MetricPresentation.capacity(s.memoryUsed, total: s.memoryTotal),
+   "GPU: " + (s.gpu?.details ?? "Н/Д"),
    "SWAP: " + MetricPresentation.size(s.swap) + " · выделено сейчас " + MetricPresentation.size(s.swapTotal),
    "DSK · пул APFS: " + MetricPresentation.capacity(s.diskOccupied, total: s.diskTotal) + " · свободно " + MetricPresentation.size(s.diskFree),
    "RX · \(interface): \(rateDetail(n?.received)) ↓",
@@ -111,7 +113,7 @@ import MacdirCore
   ]
   for (detail, text) in zip(details, lines) { detail.title = text }
   let country = location.flatMap { $0.summary.isEmpty ? nil : $0.summaryWithAddress } ?? "нет данных"
-  item?.button?.toolTip = "Страна выхода (VPN, не GPS): " + country + "\n" + lines.prefix(6).joined(separator: "\n")
-  item?.button?.setAccessibilityLabel("diakitw: страна выхода " + country + "; " + lines.prefix(6).joined(separator: "; "))
+  item?.button?.toolTip = "Страна выхода (VPN, не GPS): " + country + "\n" + lines.prefix(7).joined(separator: "\n")
+  item?.button?.setAccessibilityLabel("diakitw: страна выхода " + country + "; " + lines.prefix(7).joined(separator: "; "))
  }
 }

@@ -1518,10 +1518,11 @@ private struct ServerLoadActivity: View {
   let readings = state.load(in: range, now: now)
   let cpu = MetricPresentation.percent(sample?.cpuPercent)
   let memory = MetricPresentation.percent(sample?.memoryPercent)
-  let title: String = compact ? "CPU " + cpu + " · Память " + memory : "История · CPU и память"
+  let hasGPU = readings.contains { $0?.gpu != nil }
+  let title: String = compact ? "CPU " + cpu + " · Память " + memory : (hasGPU ? "История" : "История · CPU и память")
   let hasReadings = readings.contains { point in
    guard let point else { return false }
-   return point.percent != nil || point.memory != nil
+   return point.percent != nil || point.memory != nil || point.gpu != nil
   }
   VStack(alignment: .leading, spacing: 4) {
    HStack(spacing: 6) {
@@ -1531,6 +1532,7 @@ private struct ServerLoadActivity: View {
     if !compact {
      chartLegend(color: InstrumentTheme.lime, text: "CPU " + cpu)
      chartLegend(color: InstrumentTheme.amber, text: "Память " + memory)
+     if hasGPU { chartLegend(color: .purple, text: "GPU " + MetricPresentation.percent(sample?.gpuPercent)) }
     }
    }
    if hasReadings {
@@ -1545,10 +1547,14 @@ private struct ServerLoadActivity: View {
                                            timestamp: { $0.sampledAt }, value: { $0.percent })
      drawChartSeries(context, segments: memorySegments, size: size, color: InstrumentTheme.amber, dot: 1.2)
      drawChartSeries(context, segments: cpuSegments, size: size, color: InstrumentTheme.lime, dot: 1.5)
-     // Курсор: время замера и оба значения прямо на графике.
+     if hasGPU && !compact {
+      let gpuSegments = chartSeriesSegments(readings, size: size, now: now, range: range,
+                                            timestamp: { $0.sampledAt }, value: { $0.gpu })
+      drawChartSeries(context, segments: gpuSegments, size: size, color: .purple, dot: 1.4)
+     }
      if let hoverX, size.width > 0 {
       let moment = now - range.seconds + Double(hoverX / size.width) * range.seconds
-      let measured = readings.compactMap { $0 }.filter { $0.percent != nil || $0.memory != nil }
+      let measured = readings.compactMap { $0 }.filter { $0.percent != nil || $0.memory != nil || $0.gpu != nil }
       if let nearest = measured.min(by: { abs($0.sampledAt - moment) < abs($1.sampledAt - moment) }) {
        let x = size.width * CGFloat((nearest.sampledAt - (now - range.seconds)) / range.seconds)
        drawChartCursor(context, size: size, x: x, accent: InstrumentTheme.lime)
@@ -1560,11 +1566,16 @@ private struct ServerLoadActivity: View {
         drawChartDot(context, x: x, y: size.height * CGFloat(1 - min(1, max(0, memory / 100))),
                      accent: InstrumentTheme.amber)
        }
-       drawChartTip(context, size: size, at: x,
-                    lines: [chartTimeLabel(nearest.sampledAt),
-                            "CPU " + MetricPresentation.percent(nearest.percent),
-                            "Память " + MetricPresentation.percent(nearest.memory)],
-                    accent: InstrumentTheme.lime)
+       var labels = [chartTimeLabel(nearest.sampledAt),
+                     "CPU " + MetricPresentation.percent(nearest.percent),
+                     "Память " + MetricPresentation.percent(nearest.memory)]
+       if hasGPU && !compact {
+        labels.append("GPU " + MetricPresentation.percent(nearest.gpu))
+        if let load = nearest.gpu {
+         drawChartDot(context, x: x, y: size.height * CGFloat(1 - load / 100), accent: .purple)
+        }
+       }
+       drawChartTip(context, size: size, at: x, lines: labels, accent: InstrumentTheme.lime)
       }
      }
      }.chartHoverTracking($hoverX)
@@ -1731,6 +1742,7 @@ private struct ServerAddSheet: View {
     Picker("Профиль проб", selection: $model.draftRole) {
      Text("bot — CoinLogy").tag("bot")
      Text("agent — EMCx / Hermes").tag("agent")
+     Text("mac-ai — macOS / Ollama").tag("mac-ai")
     }
     if model.draftAuthentication == .key {
      TextField("SSH identityFile (необязательно, /полный/путь)", text: $model.draftIdentity)
@@ -1743,8 +1755,8 @@ private struct ServerAddSheet: View {
     TextField("Страна вручную, ISO (необязательно, например DE)", text: $model.draftCountry)
      .help("Две латинские буквы ISO 3166-1: страна с флагом показывается вместо ответа геосервиса.")
    }
-   Text("Linux + python3: CPU, RAM, SWAP, диск / и интерфейсы. bot: vpn-bot, coinlogy-admin, coinlogy-monitor. agent: docker и контейнер emcx-hermes. Другие роли и произвольные команды не поддерживаются.").font(.caption).foregroundStyle(.secondary)
-   Text("Нужен доверенный ключ хоста в known_hosts (для нестандартного порта — [хост]:порт). Проверка обязательна: новые ключи автоматически не принимаются. В режиме пароля SSH config, прокси, keyboard-interactive и 2FA не используются. Домен/IP выше — только подписи.").font(.caption).foregroundStyle(.secondary)
+   Text("Linux + python3: CPU, RAM, SWAP, диск / и интерфейсы. bot: vpn-bot, coinlogy-admin, coinlogy-monitor. agent: docker и контейнер emcx-hermes. mac-ai: macOS, CPU, RAM (оценка доступной памяти), диск, сеть, Ollama и локальный чат. Температура — Н/Д при отсутствии датчика. Произвольные команды не поддерживаются.").font(.caption).foregroundStyle(.secondary)
+   Text("Нужен доверенный ключ хоста в known_hosts (для нестандартного порта — [хост]:порт). Проверка обязательна: новые ключи автоматически не принимаются. В режиме пароля SSH config, прокси, keyboard-interactive и 2FA не используются. Домен/IP — подписи; для mac-ai указанный домен также проверяется через HTTPS /ai/.").font(.caption).foregroundStyle(.secondary)
    Text("После подтверждения: сохранение в ~/Library/Application Support/macdir/servers.json и начало опроса только для чтения. Ключи не копируются; службы на сервере не изменяются. При замене пароля/переходе на ключ удаляется только прежний пароль этой записи diakitw.").font(.caption)
    if let error = model.managementError { Text(error).foregroundStyle(.orange).font(.caption) }
    HStack {
@@ -1783,7 +1795,7 @@ private struct ServerHostPanel: View {
       .help("vCPU — логические процессоры ОС, не физические ядра. RAM — MemTotal; диск — полный размер файловой системы /. GiB = 2³⁰ байт.")
      Text(hardwareLabel).font(.caption2).foregroundStyle(.secondary).help(hardwareLabel + ". Кэш характеристик: 24 ч; при ошибке повтор через 30 мин. Живые показатели и их знаменатели RAM/диска обновляются каждые \(interval) с.")
     }
-    Text(config.role == "bot" ? "VPN / bot" : "EMCx / Hermes").font(.caption).foregroundStyle(.secondary)
+    Text(config.role == "mac-ai" ? "macOS / ИИ" : (config.role == "bot" ? "VPN / bot" : "EMCx / Hermes")).font(.caption).foregroundStyle(.secondary)
     Spacer()
     if busy { ProgressView().controlSize(.small) }
     Text(sample != nil ? "Доступен" : (state.error?.rawValue ?? "Нет свежих данных"))
@@ -1791,7 +1803,10 @@ private struct ServerHostPanel: View {
    }
    HStack(spacing: 10) {
     GaugeTile(symbol: "cpu", title: "CPU", value: MetricPresentation.percent(sample?.cpuPercent), detail: "Логические ядра: " + (hardware?.cpuCount.map { String(format: "%.0f", $0) } ?? "Н/Д"), fraction: GaugeScale.fraction(sample?.cpuPercent, maximum: 100), tickLabels: [])
-    GaugeTile(symbol: "memorychip", title: "RAM", value: measuredPercent(sample?.memoryUsed, sample?.memoryTotal), detail: measuredPair(sample?.memoryUsed, sample?.memoryTotal), fraction: GaugeScale.fraction(sample?.memoryUsed, maximum: sample?.memoryTotal), tickLabels: [], explanation: "MemTotal − MemAvailable; GiB = 2³⁰ байт")
+    GaugeTile(symbol: "memorychip", title: "RAM", value: measuredPercent(sample?.memoryUsed, sample?.memoryTotal), detail: measuredPair(sample?.memoryUsed, sample?.memoryTotal), fraction: GaugeScale.fraction(sample?.memoryUsed, maximum: sample?.memoryTotal), tickLabels: [], explanation: config.role == "mac-ai" ? "Оценка: общий объём минус free + inactive + speculative; GiB = 2³⁰ байт" : "MemTotal − MemAvailable; GiB = 2³⁰ байт")
+    if let cards = sample?.gpus, !cards.isEmpty {
+     GPUCard(cards: cards)
+    }
     GaugeTile(symbol: "arrow.left.arrow.right", title: "SWAP", value: measuredPercent(sample?.swapUsed, sample?.swapTotal), detail: measuredPair(sample?.swapUsed, sample?.swapTotal), fraction: GaugeScale.fraction(sample?.swapUsed, maximum: sample?.swapTotal), tickLabels: [], explanation: MetricPresentation.swapExplanation)
     GaugeTile(symbol: "internaldrive", title: "ДИСК /", value: measuredPercent(sample?.diskUsed, sample?.diskTotal), detail: measuredPair(sample?.diskUsed, sample?.diskTotal) + "\nКорневая файловая система", fraction: GaugeScale.fraction(sample?.diskUsed, maximum: sample?.diskTotal), tickLabels: [])
    }
@@ -1811,6 +1826,14 @@ private struct ServerHostPanel: View {
     Spacer()
     Text("Последний успешный: " + serverTime(state.lastSuccess?.sampledAt))
    }.font(.caption).foregroundStyle(.secondary)
+   if config.role == "mac-ai" {
+    HStack {
+     Text("Температура: " + MetricPresentation.number(sample?.temperatureCelsius) + " °C")
+     Spacer()
+     Text("Моделей Ollama: " + (sample?.modelCount.map { String(format: "%.0f", $0) } ?? "Н/Д"))
+    }.font(.caption).foregroundStyle(.secondary)
+    Text("chat-http / chat-https: доступность HTTP(S), включая вход; не проверяет генерацию ответов.").font(.caption2).foregroundStyle(.secondary)
+   }
    if let sample, !sample.services.isEmpty {
     HStack { ForEach(Array(sample.services.enumerated()), id: \.offset) { _, service in
      Label(service.name + ": " + service.state, systemImage: ["active", "running"].contains(service.state) ? "checkmark.circle" : "questionmark.circle")

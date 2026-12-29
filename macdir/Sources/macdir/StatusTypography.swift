@@ -6,10 +6,10 @@ enum StatusTypography {
  static let prefixFont = NSFont.systemFont(ofSize: 9, weight: .medium)
  static let arrowFont = NSFont.monospacedSystemFont(ofSize: 10, weight: .medium)
  static let templates = [
-  ["000.0%", "000.0%", "000.0G", "000.0%", "000.0M↓", "000.0M↑"],
-  ["+++.+%", "+++.+G", "+++.+G", "+++.+G", "+++.+M↓", "+++.+M↑"]
+  ["000.0%", "000.0%", "100%", "000.0G", "000.0%", "000.0M↓", "000.0M↑"],
+  ["+++.+%", "+++.+G", " --%", "+++.+G", "+++.+G", "+++.+M↓", "+++.+M↑"]
  ]
- static let fixedWidth = width(indices: Array(0..<6))
+ static let fixedWidth = width(indices: Array(0..<7))
  static func width(indices: [Int], includingFlag: Bool = false) -> CGFloat {
   guard !indices.isEmpty || includingFlag else { return 28 }
   let flags: [String?] = includingFlag ? ["🇩🇪", "🇫🇮", "🌐"] : [nil]

@@ -159,6 +159,18 @@ struct GaugeTile: View {
  var amountOnly = false
  var explanation: String?
  var square = false
+ var sensorLine: String = ""
+
+ @ViewBuilder private var caption: some View {
+  if sensorLine.isEmpty {
+   Text(detail).lineLimit(2)
+  } else {
+   VStack(alignment: square ? .center : .leading, spacing: 0) {
+    Text(detail).lineLimit(1).minimumScaleFactor(0.75).truncationMode(.middle)
+    Text(sensorLine).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
+   }.font(.system(size: 9))
+  }
+ }
 
  @ViewBuilder private var dial: some View {
   if amountOnly {
@@ -169,10 +181,9 @@ struct GaugeTile: View {
   }
  }
 
- var body: some View {
-  let network = NetworkPresentation(networkRate)
-  Group {
-   if square {
+ private var network: NetworkPresentation { NetworkPresentation(networkRate) }
+
+ private var squareTile: some View {
     // Без геометрической обёртки: она схлопывается до идеальных 10×10, если у
     // ячейки нет аспекта. Высота задана явно, карточка заполняет ячейку.
     VStack(spacing: 0) {
@@ -187,11 +198,13 @@ struct GaugeTile: View {
        .foregroundStyle(gaugeColor(fraction, battery: battery))
        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.65)
      }
-     Text(detail).font(.system(size: 10)).foregroundStyle(.secondary)
-      .lineLimit(2).multilineTextAlignment(.center).frame(height: 20, alignment: .top)
+     caption.font(.system(size: 10)).foregroundStyle(.secondary)
+      .multilineTextAlignment(.center).frame(height: 20, alignment: .top)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-   } else {
+ }
+
+ private var wideTile: some View {
     HStack(spacing: 4) {
      VStack(alignment: .leading, spacing: 5) {
       Label(title, systemImage: symbol).font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.75)
@@ -202,16 +215,27 @@ struct GaugeTile: View {
        Text(value).font(.system(size: 22, weight: .semibold, design: .rounded))
         .foregroundStyle(gaugeColor(fraction, battery: battery)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.65)
       }
-      Text(detail).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(2).frame(minHeight: 22, alignment: .topLeading)
+      caption.font(.system(size: 10)).foregroundStyle(.secondary).frame(minHeight: 22, alignment: .topLeading)
      }.frame(maxWidth: .infinity, alignment: .leading)
      dial.frame(width: 100, height: 88)
     }.frame(maxWidth: .infinity, alignment: .leading).frame(height: 88).padding(12)
-   }
+ }
+
+ private var spokenValue: String {
+  var text = value + ". " + detail
+  if !sensorLine.isEmpty { text += ". " + sensorLine }
+  if fraction == nil { text += ". Шкала недоступна" }
+  return text
+ }
+
+ var body: some View {
+  Group {
+   if square { squareTile } else { wideTile }
   }.background(InstrumentTheme.panel, in: RoundedRectangle(cornerRadius: 14))
    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.primary.opacity(0.06)))
    .accessibilityElement(children: .ignore)
    .accessibilityLabel(title)
-   .accessibilityValue(value + ". " + detail + (fraction == nil ? ". Шкала недоступна" : ""))
+   .accessibilityValue(spokenValue)
    .help(explanation ?? detail)
  }
 }

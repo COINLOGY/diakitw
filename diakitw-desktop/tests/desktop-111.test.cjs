@@ -8,16 +8,16 @@ const workflow=()=>fs.readFileSync('../.github/workflows/desktop-111-candidate.y
 
 test('111 metadata and visible version agree, with Windows PE fixed and string versions',()=>{
  const app=require('../app/package.json'),build=require('../package.json');
- assert.equal(app.version,'1.1.4');assert.equal(app.displayVersion,'1.1.4');assert.equal(app.build,114);assert.equal(build.version,'1.1.4');
- const lock=require('../package-lock.json');assert.equal(lock.version,'1.1.4');assert.equal(lock.packages[''].version,'1.1.4');
- assert.match(html,/diakitw 1\.1\.4/);
+ assert.equal(app.version,'1.1.8');assert.equal(app.displayVersion,'1.1.8');assert.equal(app.build,118);assert.equal(build.version,'1.1.8');
+ const lock=require('../package-lock.json');assert.equal(lock.version,'1.1.8');assert.equal(lock.packages[''].version,'1.1.8');
+ assert.match(html,/diakitw 1\.1\.8/);
  const builder=fs.readFileSync('scripts/build-v111.mjs','utf8');
  const pe=fs.readFileSync('scripts/normalize-pe-v111.mjs','utf8');
  const verify=fs.readFileSync('scripts/verify-bundles-v111.mjs','utf8');
- for(const source of [builder,pe,verify])assert.match(source,/1\.1\.4/);
- assert.match(builder,/buildVersion:'1\.1\.4\.113'/);
- assert.match(pe,/setFileVersion\(1,0,7,111,0\)/);
- assert.match(verify,/FileVersion==='1\.1\.4\.113'/);
+ for(const source of [builder,pe,verify])assert.match(source,/1\.1\.8/);
+ assert.match(builder,/buildVersion:'1\.1\.8\.118'/);
+ assert.match(pe,/setFileVersion\(1,1,8,118,0\)/);
+ assert.match(verify,/FileVersion==='1\.1\.8\.118'/);
 });
 
 test('compact layout groups existing measured resources with network, then disk and honest explorer',()=>{
@@ -56,7 +56,7 @@ test('bundle verifier hashes nested runtime dependencies, not directories as fil
 
 test('111 candidate workflow binds exact source SHA, preserves archive modes and never publishes',()=>{
  const w=workflow();
- for(const s of ['feat/release-111-candidate','npm test','build-v111.mjs win32','build-v111.mjs linux','normalize-pe-v111.mjs','verify-bundles-v111.mjs','verify-upstream-v111.py','archive-v111.py','verify-archives-v111.py','source-commit.txt','GITHUB_SHA','diakitw-1.1.4-windows-x64.zip','diakitw-1.1.4-linux-x64.tar.gz','release-manifest-1.1.4.json'])assert.ok(w.includes(s),s);
+ for(const s of ['feat/release-111-candidate','npm test','build-v111.mjs win32','build-v111.mjs linux','normalize-pe-v111.mjs','verify-bundles-v111.mjs','verify-upstream-v111.py','archive-v111.py','verify-archives-v111.py','source-commit.txt','GITHUB_SHA','diakitw-1.1.8-windows-x64.zip','diakitw-1.1.8-linux-x64.tar.gz','release-manifest-1.1.8.json'])assert.ok(w.includes(s),s);
  // Сборка допускается на любой ветке выпуска: кандидат 114 не обязан жить на
 // прежней ветке 111-й линии.
 assert.match(w,/if: startsWith\(github\.ref, 'refs\/heads\/feat\/release-'\)/);

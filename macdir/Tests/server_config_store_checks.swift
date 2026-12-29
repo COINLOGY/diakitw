@@ -11,7 +11,7 @@ import Darwin
   let store = ServerConfigStore(url: root.appendingPathComponent("macdir/servers.json"))
   let initial = try store.load()
   verify(initial.configs.isEmpty)
-  let c = ServerConfig(id: "new", name: "Fixture", target: "user@example.org", identityFile: nil, role: "agent")
+  let c = ServerConfig(id: "new", name: "Fixture", target: "user@example.org", identityFile: nil, role: "mac-ai")
   let saved = try store.add(c, expected: initial)
   verify(saved.configs.map(\.id) == ["new"])
   let permissions = try FileManager.default.attributesOfItem(atPath: store.url.path)[.posixPermissions] as! NSNumber

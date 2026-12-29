@@ -31,6 +31,7 @@ s=s.replace('networkSelector; networkInstruments', 'networkSelector.layoutProbe(
 s=s.replace('receiveGauge(scale: scale, labels: labels)', 'receiveGauge(scale: scale, labels: labels).layoutProbe("network-rx")')
 s=s.replace('sendGauge(scale: scale, labels: labels)', 'sendGauge(scale: scale, labels: labels).layoutProbe("network-tx")')
 s=s.replace('TrafficChart(history: model.trafficHistory, range: $model.trafficRange, expanded: true)', 'TrafficChart(history: model.trafficHistory, range: $model.trafficRange, expanded: true).layoutProbe("chart")')
+s=s.replace("history: model.gpuHistory)", 'history: model.gpuHistory).layoutProbe("resource-gpu")')
 assert s.count('     diskGauge\n') == 1
 s=s.replace('     diskGauge\n', '     diskGauge.layoutProbe("disk-gauge")\n', 1)
 for title, label in [('ПРОЦЕССОР', 'resource-cpu'), ('ПАМЯТЬ', 'resource-memory'), ('SWAP', 'resource-swap')]:
@@ -84,7 +85,7 @@ for f in list((p/'Sources/MacdirCore').glob('*.swift'))+list((p/'Sources/macdir'
         text=text.replace('.help(explanation ?? detail)', '.help(explanation ?? detail).layoutProbe("gauge-" + title)')
     text=text.replace('import MacdirCore\n','').replace('MacdirCore.Scanner','Scanner')
     dest=scratch/f.name; dest.write_text(text); files.append(str(dest))
-subprocess.run(['swiftc', '-j', '2','-swift-version','5','-o',str(out/'render-layout')]+files,check=True,cwd=p)
+subprocess.run(['xcrun', '--sdk', 'macosx', 'swiftc', '-sdk', subprocess.check_output(['xcrun', '--sdk', 'macosx', '--show-sdk-path'], text=True).strip(), '-j', '2','-swift-version','5','-o',str(out/'render-layout')]+files,check=True,cwd=p)
 # Launch arguments populate the volatile NSArgumentDomain; no persistent/global
 # defaults writes. A fresh process establishes each style before the first proposal.
 results = []
