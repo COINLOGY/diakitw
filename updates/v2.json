@@ -2,15 +2,15 @@
   "schema": 1,
   "releases": [
     {
-      "version": "1.1.4",
-      "build": 114,
+      "version": "1.1.8",
+      "build": 118,
       "channel": "stable",
-      "notes": "diakitw 1.1.4: раздел «Устройства в сети» ищет соседей через Bonjour (mDNS) — AirPlay, Chromecast, принтеры, SMB, SSH, HomeKit, камеры; видны имена, адреса приводятся к IPv4, сам Mac не показывается; можно выбрать сеть и порты для короткой пробы, в статусе видна диагностика ARP и Bonjour. Масштаб окна запоминается и не сбрасывается при изменении размера и смене разделов. В панели обновлений показан ожидаемый SHA-256 файла для ручной сверки. Подписи издателей macOS и Windows не получены; iOS только компилируется.",
+      "notes": "DIAKITW 1.1.8. macOS показывает загрузку GPU и историю на серверах, сохраняет показания скорости сети и убирает фоновые запросы ServerAskpass. Исправлена версия Windows EXE. macOS без Developer ID, Windows без Authenticode. iOS только для тестов.",
       "assets": {
         "android": {
-          "url": "https://github.com/COINLOGY/diakitw/releases/download/v1.1.4/diakitw-android-1.1.4.apk",
+          "url": "https://github.com/COINLOGY/diakitw/releases/download/v1.1.8/diakitw-android-1.1.8.apk",
           "size": 135951,
-          "sha256": "d6360b04be9cacc85226b74caa4deb491e27de71031d69ebb516fed08ba96eec"
+          "sha256": "e7402202eab00a5c856edc83cb8254573316841afe917e9db680833398e4bb13"
         }
       }
     }

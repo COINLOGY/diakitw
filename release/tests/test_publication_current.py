@@ -12,8 +12,8 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-VERSION = '1.1.4'
-BUILD = 114
+VERSION = '1.1.8'
+BUILD = 118
 BASE = f'https://github.com/COINLOGY/diakitw/releases/download/v{VERSION}/'
 
 manifest = json.loads((ROOT / 'manifest.json').read_text())

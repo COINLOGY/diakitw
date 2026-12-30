@@ -1,34 +1,23 @@
-# diakitw 1.1.4 (build 114) — релиз
+# diakitw 1.1.8 (build 118) — релиз
 
-[Скачать v1.1.4](https://github.com/COINLOGY/diakitw/releases/tag/v1.1.4) · [Сайт / Website](https://coinlogy.github.io/diakitw/) · [Примечания](release/1.1.4.md) · [MIT](LICENSE) · [Build](BUILDING.md)
+[Скачать v1.1.8](https://github.com/COINLOGY/diakitw/releases/tag/v1.1.8) · [Сайт / Website](https://coinlogy.github.io/diakitw/) · [Примечания](release/1.1.8.md) · [MIT](LICENSE) · [Build](BUILDING.md)
 
 ## Сборки / Downloads
 
-- [diakitw-1.1.4-macos-arm64.dmg](https://github.com/COINLOGY/diakitw/releases/download/v1.1.4/diakitw-1.1.4-macos-arm64.dmg) — 2410097 байт; SHA-256 `00cb18b46d5286df904d76aa41cefe6617c4df5e5cb42b5afddd9e8545e2c0f2`
-- [diakitw-1.1.4-macos-x86_64.dmg](https://github.com/COINLOGY/diakitw/releases/download/v1.1.4/diakitw-1.1.4-macos-x86_64.dmg) — 2594170 байт; SHA-256 `19af8a145447ccc32e785708d4e7f29e0b40a236d3ca9660972b72d7c76d7e58`
-- [diakitw-android-1.1.4.apk](https://github.com/COINLOGY/diakitw/releases/download/v1.1.4/diakitw-android-1.1.4.apk) — 135951 байт; SHA-256 `d6360b04be9cacc85226b74caa4deb491e27de71031d69ebb516fed08ba96eec`
-- [diakitw-1.1.4-windows-x64.zip](https://github.com/COINLOGY/diakitw/releases/download/v1.1.4/diakitw-1.1.4-windows-x64.zip) — 158460394 байт; SHA-256 `e92380afebe6dd67c39fcea683f8b623716d46d17e042ab77a2c96a155101fab`
-- [diakitw-1.1.4-linux-x64.tar.gz](https://github.com/COINLOGY/diakitw/releases/download/v1.1.4/diakitw-1.1.4-linux-x64.tar.gz) — 124397982 байт; SHA-256 `70be2c00e33ac242376683d9a0d83746e33352a5a4193f546bce6ccfeb896554`
-- [diakitw-1.1.4-linux-x64.AppImage](https://github.com/COINLOGY/diakitw/releases/download/v1.1.4/diakitw-1.1.4-linux-x64.AppImage) — 116505080 байт; SHA-256 `df64059c65aff008cbaf198993256ce576cd5c8c4fd66cda0cfbd61f80165d0f` — один файл, запуск двойным кликом после `chmod +x`
+- [diakitw-1.1.8-macos-arm64.dmg](https://github.com/COINLOGY/diakitw/releases/download/v1.1.8/diakitw-1.1.8-macos-arm64.dmg) — 2492984 байт; SHA-256 `309f471be598141ab0c225273e610653f698dd0b5d0fed560c4572f162608740`
+- [diakitw-1.1.8-macos-x86_64.dmg](https://github.com/COINLOGY/diakitw/releases/download/v1.1.8/diakitw-1.1.8-macos-x86_64.dmg) — 2683630 байт; SHA-256 `5eef708da3e312d7258b1518b5dd6a77ac7e0830f1c9698968f13e4f0441cc72`
+- [diakitw-android-1.1.8.apk](https://github.com/COINLOGY/diakitw/releases/download/v1.1.8/diakitw-android-1.1.8.apk) — 135951 байт; SHA-256 `e7402202eab00a5c856edc83cb8254573316841afe917e9db680833398e4bb13`
+- [diakitw-1.1.8-windows-x64.zip](https://github.com/COINLOGY/diakitw/releases/download/v1.1.8/diakitw-1.1.8-windows-x64.zip) — 158460385 байт; SHA-256 `4bfda1807facb35cce53f4b5f6bd9da2bd649d31d3530c431851067f01ca7a56`
+- [diakitw-1.1.8-linux-x64.tar.gz](https://github.com/COINLOGY/diakitw/releases/download/v1.1.8/diakitw-1.1.8-linux-x64.tar.gz) — 124397847 байт; SHA-256 `0f687f3c4ff948634e1cabe76e1d5adc0b062d78904bdf75e70b6348bf7a506c`
+- [diakitw-1.1.8-linux-x64.AppImage](https://github.com/COINLOGY/diakitw/releases/download/v1.1.8/diakitw-1.1.8-linux-x64.AppImage) — 116505080 байт; SHA-256 `1adbc29b088eb51e6fe54dca968088db3447e4daeb50ef3bb3b4dbf8ae078e2c`
 
-[SHA256SUMS-1.1.4.txt](https://github.com/COINLOGY/diakitw/releases/download/v1.1.4/SHA256SUMS-1.1.4.txt) — сверьте скачанные байты.
+[SHA256SUMS-1.1.8.txt](https://github.com/COINLOGY/diakitw/releases/download/v1.1.8/SHA256SUMS-1.1.8.txt) — сверьте скачанные байты.
 
 ## Что нового
 
-Раздел «Устройства в сети» больше не зависит от таблицы ARP: поиск идёт
-через Bonjour, тем же механизмом, которым macOS показывает принтеры и Apple TV.
-Видны имена и тип аппарата — AirPlay, Chromecast, принтер, общий диск, SSH,
-HomeKit, камера; адреса приводятся к обычному IPv4. Можно выбрать сеть
-(конкретный интерфейс или все сразу) и порты для короткой пробы через запятую;
-оба значения сохраняются. Под списком печатается диагностика: сколько адресов
-опрошено, сколько записей нашлось в ARP и Bonjour и сколько это заняло.
-Если доступ к локальной сети закрыт, раздел прямо говорит об этом и открывает
-нужный пункт настроек.
-Масштаб окна теперь запоминается: ручной процент переживает изменение размера
-окна, переключение разделов и перезапуск, а «По размеру» снова включает
-автоподбор. В панели обновлений показан ожидаемый размер и SHA-256 файла для
-ручной сверки.
-Подробности — в [примечаниях к выпуску](release/1.1.4.md).
+DIAKITW 1.1.8. macOS показывает загрузку GPU и историю на серверах, сохраняет показания скорости сети и убирает фоновые запросы ServerAskpass. Исправлена версия Windows EXE. macOS без Developer ID, Windows без Authenticode. iOS только для тестов.
+
+Подробности — в [примечаниях к выпуску](release/1.1.8.md).
 
 ## Подпись и установка
 
@@ -40,7 +29,7 @@ HomeKit, камера; адреса приводятся к обычному IPv
 
 **Linux:** portable tar.gz; нужны графическая сессия и GTK/NSS/ALSA; исполняемый бит сохранён.
 
-**iOS 1.1.4 только компилируется и тестируется: установочного файла в выпуске нет.**
+**iOS 1.1.8 только компилируется и тестируется: установочного файла в выпуске нет.**
 
 Проверка версии и скачивание не равны автоматической установке: desktop/macOS устанавливаются вручную, Android передаёт проверенный APK системному установщику. Реальные циклы обновления на физических устройствах не подтверждены.
 
